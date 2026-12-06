@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#00a86b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Luz agora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: painel de contador, direto, números grandes
+   IDEA: caixa de medicamento — blocos retangulares com a dose (preço) bem visível
+   PICTURE: preço do momento enorme + gráfico de 15 em 15 min colorido por preço
+   COLOUR and TYPE: branco, esmeralda #00a86b, rosa #ffd6e0, preto; noite #04140d; Schibsted Grotesk
+   LAYOUT: blocos empilhados; topo dividido em dois retângulos */
+:root{color-scheme:light;--bg:#fff;--ink:#0b0f0d;--mute:#5b6661;--em:#00a86b;--pk:#ffd6e0;--pkInk:#4a1020;--line:#e3e8e5;--card:#f4f7f5;--hi:#e0245e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#04140d;--ink:#eef5f1;--mute:#9fb3a9;--pk:#3d1b25;--pkInk:#ffd6e0;--line:#1c3329;--card:#0a2219}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#04140d;--ink:#eef5f1;--mute:#9fb3a9;--pk:#3d1b25;--pkInk:#ffd6e0;--line:#1c3329;--card:#0a2219}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.05;text-wrap:balance}
+h2{font-size:22px;font-weight:800;margin-bottom:12px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;margin-top:14px;border-radius:18px;overflow:hidden}
+.now{background:var(--em);color:#fff;padding:22px 22px 20px}
+.now .lbl{font-weight:600;font-size:15px;opacity:.92}
+.big{font-size:clamp(56px,13vw,104px);font-weight:800;line-height:1;letter-spacing:-.02em;margin:6px 0 4px}
+.big small{font-size:18px;font-weight:600;letter-spacing:0;margin-left:6px}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;background:#fff;color:#0b0f0d;font-weight:600;font-size:14px}
+.next{background:var(--pk);color:var(--pkInk);padding:22px}
+.next b{font-size:30px;font-weight:800;display:block;line-height:1.1;margin:4px 0}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:16px 0 4px}
+.bar h1{font-size:20px;font-weight:800}
+@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="bar"><h1>Luz agora · Coopérnico bi-horário semanal</h1><button id="refresh" type="button">Atualizar</button></div>
+  <div class="top">
+    <section class="now" aria-live="polite">
+      <div class="lbl" id="nowLbl">A carregar preços OMIE…</div>
+      <div class="big num" id="nowPrice">—</div>
+      <div><span class="chip" id="nowPer">—</span> <span id="nowOmie" class="num"></span></div>
+      <div id="nowCmp" style="margin-top:10px;font-size:15px"></div>
+    </section>
+    <section class="next">
+      <div style="font-weight:600">Próximo período mais barato (1 h)</div>
+      <b id="nextWhen" class="num">—</b>
+      <div id="nextInfo"></div>
+    </section>
+  </div>
+  <p class="mute" id="status" style="margin:10px 2px 0"></p>
+</div>
+
+<style>
+.chartBox{margin-top:22px;border:1.5px solid var(--line);border-radius:18px;padding:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs button:disabled{opacity:.35;cursor:default}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+#tip{min-height:24px;font-size:15px;margin:6px 0 2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+</style>
+<div class="wrap">
+  <div class="chartBox">
+    <div class="tabs"><button type="button" id="tHoje" aria-pressed="true">Hoje</button><button type="button" id="tAmanha" aria-pressed="false" disabled>Amanhã</button><span class="mute" id="dayStats" style="align-self:center"></span></div>
+    <div id="tip"></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Preço final por quarto de hora"></svg></div>
+    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span></div>
+  </div>
+</div>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+.card{background:var(--card);border-radius:18px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);width:100%}
+.fld{flex:1 1 120px}
+.res{margin-top:14px;font-size:16px}
+.res b{font-size:26px;font-weight:800;display:block}
+.heat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.heat div{border-radius:10px;padding:8px 8px 6px;font-size:13px;line-height:1.25}
+.heat div b{display:block;font-size:16px}
+.heat .past{opacity:.45}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap two">
+  <section class="card">
+    <h2>Quando ligar?</h2>
+    <p class="mute" style="margin:-4px 0 12px">Encontra a janela contínua mais barata nos preços já publicados (ex.: carregar o carro, máquina, termoacumulador).</p>
+    <div class="row">
+      <div class="fld"><label for="fH">Duração (horas)</label><input id="fH" type="number" min="0.25" max="24" step="0.25" inputmode="decimal"></div>
+      <div class="fld"><label for="fKw">Potência (kW)</label><input id="fKw" type="number" min="0.1" max="50" step="0.1" inputmode="decimal"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" data-p="1,2">Máquina 1 h</button><button type="button" data-p="4,7.4">Carro 4 h</button><button type="button" data-p="8,7.4">Carro 8 h</button>
+    </div>
+    <div class="res" id="findRes"></div>
+  </section>
+  <section class="card">
+    <h2 id="heatT">Hora a hora</h2>
+    <div class="heat" id="heat"></div>
+  </section>
+</div>
+
+<style>
+details{margin-top:22px;border:1.5px solid var(--line);border-radius:18px;padding:0 18px}
+summary{min-height:52px;display:flex;align-items:center;font-weight:800;font-size:18px;cursor:pointer}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-bottom:18px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
+.chk input{width:22px;min-height:22px}
+textarea{width:100%;min-height:110px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:15px/1.4 ui-monospace,monospace;padding:10px}
+footer{padding:24px 0 40px;font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+</style>
+<div class="wrap">
+  <details id="cfgBox">
+    <summary>Parâmetros do tarifário</summary>
+    <p class="mute" style="margin-top:0">Preço = ((OMIE + k) × (1 + FP) [+ GO] + TAR + IEC) × (1 + IVA). Valores por omissão: tarifário Coopérnico de julho 2026 e TAR 2026 da ERSE (até 20,7 kVA). Atualize as TAR quando a ERSE publicar as de 2027.</p>
+    <div class="grid3">
+      <div><label for="cTar">Tarifário</label><select id="cTar"><option value="base">Base 2.0</option><option value="go">GO 2.0</option></select></div>
+      <div><label for="cK">k – margem (€/kWh)</label><input id="cK" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cFp">FP – perdas (%)</label><input id="cFp" type="number" step="0.1" inputmode="decimal"></div>
+      <div><label for="cGo">GO (€/kWh)</label><input id="cGo" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cFv">TAR fora de vazio (€/kWh)</label><input id="cFv" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cV">TAR vazio (€/kWh)</label><input id="cV" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cIec">IEC (€/kWh)</label><input id="cIec" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cIva">IVA</label><select id="cIva"><option value="23">23 %</option><option value="6">6 %</option><option value="0">Sem IVA</option></select></div>
+      <div style="grid-column:1/-1"><label class="chk"><input id="cNov" type="checkbox"> Novos períodos horários ERSE (o contador muda entre jul. e dez. 2027)</label></div>
+      <div><button type="button" id="cReset">Repor valores</button></div>
+    </div>
+  </details>
+  <details id="impBox">
+    <summary>Importar preços à mão</summary>
+    <p class="mute" style="margin-top:0">Se a fonte automática falhar: cole 24 (horários) ou 96 (quartos de hora) preços OMIE Portugal em €/MWh, separados por espaços, “;” ou mudança de linha (omie.es → Mercado diário → Preço marginal).</p>
+    <div class="row"><div class="fld"><label for="iDate">Dia</label><input id="iDate" type="date"></div><div><button type="button" id="iGo">Importar</button></div></div>
+    <div style="margin:10px 0 18px"><textarea id="iTxt" aria-label="Preços em €/MWh"></textarea><div id="iMsg" class="mute"></div></div>
+  </details>
+  <footer>
+    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. Não inclui potência contratada nem taxas fixas.
+  </footer>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const TZ='Europe/Lisbon';
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,iva:23,novos:false,kw:7.4,hrs:4};
+const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
+const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
+let cfg={...DEF,...(ld('cfg')||{})};
+let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
+let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
+
+const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23',timeZoneName:'shortOffset'});
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], WPT=['dom','seg','ter','qua','qui','sex','sáb'];
+const memo=new Map();
+function lp(ms){let r=memo.get(ms);if(r)return r;const o={};for(const p of fmt.formatToParts(new Date(ms)))o[p.type]=p.value;
+  r={date:`${o.year}-${o.month}-${o.day}`,h:+o.hour,m:+o.minute,dow:WD.indexOf(o.weekday),summer:o.timeZoneName!=='GMT'};memo.set(ms,r);return r}
+const hm=l=>String(l.h).padStart(2,'0')+':'+String(l.m).padStart(2,'0');
+const eur=(v,d=3)=>v.toLocaleString('pt-PT',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function vazio(l){const m=l.h*60+l.m,d=l.dow;
+  if(d===0)return true;
+  if(d===6){if(cfg.novos)return m<1020;
+    const R=l.summer?[[0,540],[840,1200],[1320,1440]]:[[0,570],[780,1110],[1320,1440]];
+    return R.some(([a,b])=>m>=a&&m<b)}
+  return cfg.novos?(m>=30&&m<450):m<420}
+function price(p,l){const v=vazio(l);
+  const e=(p/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
+  return {v,e,f:(e+cfg.iec)*(1+cfg.iva/100)}}
+
+function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l);return {t,d:data[t].d,p:data[t].p,l,...x}})}
+function dateOf(off){return lp(Date.now()+off*86400000).date}
+
+async function fetchPrices(){
+  const d0=dateOf(0),d1=dateOf(1);
+  $('#status').textContent='A obter preços OMIE…';
+  try{
+    let j=null,from='';
+    try{const r=await fetch('precos.json?'+Date.now(),{cache:'no-store'});if(r.ok){j=await r.json();from=j.source||'OMIE'}}catch(e){}
+    if(!j||!(j.unix_seconds||[]).length){
+      const r=await fetch(`https://api.energy-charts.info/price?bzn=PT&start=${d0}&end=${d1}`,{cache:'no-store'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      j=await r.json();from='energy-charts.info'}
+    const ts=j.unix_seconds||[],pr=j.price||[];
+    if(!ts.length)throw new Error('sem dados');
+    const step=ts.length>1?ts[1]-ts[0]:900;
+    ts.forEach((t,i)=>{if(pr[i]==null||isNaN(pr[i]))return;const n=ts[i+1];data[t]={p:+pr[i],d:n&&n-t<=3600?n-t:step}});
+    const cut=Date.now()/1000-2*86400;for(const t in data)if(+t<cut)delete data[t];
+    sv('data',data);lastErr='';src=from;sv('src',src);
+  }catch(e){lastErr=e.message||'erro'}
+  lastFetch=Date.now();render();
+}
+
+function current(all){const n=Date.now()/1000;return all.find(s=>n>=s.t&&n<s.t+s.d)}
+function color(f,mn,mx){const t=mx>mn?(f-mn)/(mx-mn):.5;
+  const A=[0,168,107],B=[240,170,0],C=[224,36,94];const [p,q,u]=t<.5?[A,B,t*2]:[B,C,(t-.5)*2];
+  return `rgb(${p.map((c,i)=>Math.round(c+(q[i]-c)*u)).join(',')})`}
+
+function bestWindow(all,hrs,from){
+  const need=hrs*3600;let best=null;
+  const fut=all.filter(s=>s.t+s.d>from);
+  for(let i=0;i<fut.length;i++){let dur=0,sum=0,j=i,ok=true;
+    while(j<fut.length&&dur<need){if(j>i&&fut[j].t!==fut[j-1].t+fut[j-1].d){ok=false;break}
+      const take=Math.min(fut[j].d,need-dur);dur+=take;sum+=fut[j].f*take;j++}
+    if(!ok||dur<need)continue;const avg=sum/need;
+    if(!best||avg<best.avg)best={avg,s:fut[i],e:fut[j-1]}}
+  return best}
+
+function render(){
+  const all=slots(),n=Date.now()/1000,cur=current(all);
+  const dHoje=dateOf(0),dAm=dateOf(1);
+  const hasAm=all.some(s=>s.l.date===dAm);
+  $('#tAmanha').disabled=!hasAm;if(!hasAm&&day==='amanha')day='hoje';
+  $('#tHoje').setAttribute('aria-pressed',day==='hoje');$('#tAmanha').setAttribute('aria-pressed',day==='amanha');
+  const today=all.filter(s=>s.l.date===dHoje);
+  // agora
+  if(cur){
+    $('#nowLbl').textContent=`Agora · ${hm(cur.l)}–${hm(lp((cur.t+cur.d)*1000))} · preço final ${cfg.iva?'com IVA '+cfg.iva+' %':'sem IVA'}`;
+    $('#nowPrice').innerHTML=`${eur(cur.f)}<small>€/kWh</small>`;
+    $('#nowPer').textContent=cur.v?'Vazio':'Fora de vazio';
+    $('#nowOmie').textContent=` OMIE ${eur(cur.p,1)} €/MWh`;
+    if(today.length){const avg=today.reduce((a,s)=>a+s.f*s.d,0)/today.reduce((a,s)=>a+s.d,0),dif=(cur.f/avg-1)*100;
+      $('#nowCmp').textContent=`${Math.abs(dif)<3?'Perto da':(dif<0?eur(-dif,0)+' % abaixo da':eur(dif,0)+' % acima da')} média de hoje (${eur(avg)} €)`}
+  }else{
+    $('#nowLbl').textContent=all.length?'Sem preço para este momento':'Sem preços carregados';
+    $('#nowPrice').textContent='—';$('#nowPer').textContent=cur===undefined?'—':'';$('#nowOmie').textContent='';$('#nowCmp').textContent='';
+  }
+  const b1=bestWindow(all,1,n);
+  if(b1){const sl=b1.s.l,dd=sl.date===dHoje?'hoje':(sl.date===dAm?'amanhã':WPT[sl.dow]);
+    $('#nextWhen').textContent=`${dd} às ${hm(sl)}`;
+    $('#nextInfo').textContent=`média ${eur(b1.avg)} €/kWh${cur?` · ${eur((1-b1.avg/cur.f)*100,0)} % mais barato que agora`:''}`;
+  }else{$('#nextWhen').textContent='—';$('#nextInfo').textContent=''}
+  // estado
+  const lastS=all.length?all[all.length-1]:null,lastT=lastS?lp((lastS.t+lastS.d-1)*1000):null,lastLab=lastT?`${lastT.date===dAm?'amanhã':lastT.date===dHoje?'hoje':lastT.date} às ${hm(lp((lastS.t+lastS.d)*1000)).replace(/^00:00$/,'24:00')}`:'';
+  $('#status').textContent=lastErr
+    ?(all.length?`Não consegui atualizar (${lastErr}); a mostrar preços guardados até ${lastLab}.`:`Não consegui obter os preços (${lastErr}). Use “Importar preços à mão” em baixo.`)
+    :(all.length?`Preços até ${lastLab} · fonte ${src||'manual'} · ${hasAm?'':'os de amanhã saem por volta das 12h–13h. '}Atualizado às ${hm(lp(lastFetch||Date.now()))}.`:'');
+  // gráfico + hora a hora
+  series=all.filter(s=>s.l.date===(day==='hoje'?dHoje:dAm));
+  if(series.length){const fs=series.map(s=>s.f),mn=Math.min(...fs),mx=Math.max(...fs),av=series.reduce((a,s)=>a+s.f*s.d,0)/series.reduce((a,s)=>a+s.d,0);
+    $('#dayStats').textContent=`mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
+  draw();heat();finder();
+}
+
+const svg=$('#chart');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  if(!series.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Sem dados para este dia</text>`;return}
+  const L=W<520?34:46,R=8,T=10,B=40,band=8;
+  const fs=series.map(s=>s.f),mn=Math.min(0,...fs),mx=Math.max(...fs)*1.08;
+  const y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn)),x=mm=>L+(W-L-R)*mm/1440;
+  const cmn=Math.min(...fs),cmx=Math.max(...fs);
+  let g='';
+  const step=mx>0.3?0.1:0.05;
+  for(let v=0;v<=mx;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${eur(v,2)}</text>`}
+  for(let h=0;h<=24;h+=(W<520?6:3)){g+=`<text x="${x(h*60)}" y="${H-B+band+20}" text-anchor="${h===0?'start':h===24?'end':'middle'}" font-size="12" fill="currentColor" opacity=".7">${h}h</text>`}
+  const n=Date.now()/1000;
+  for(const s of series){const m0=s.l.h*60+s.l.m,w=Math.max(1,x(m0+s.d/60)-x(m0)-(s.d<=900&&W>500?1:0.4));
+    const past=s.t+s.d<=n;
+    g+=`<rect x="${x(m0)}" y="${y(s.f)}" width="${w}" height="${Math.max(1,y(mn)-y(s.f))}" fill="${color(s.f,cmn,cmx)}" opacity="${past&&day==='hoje'?.45:1}" rx="1.5"/>`;
+    g+=`<rect x="${x(m0)}" y="${H-B+4}" width="${w+0.5}" height="${band}" fill="${s.v?'var(--em)':'var(--pk)'}" opacity="${s.v?.35:1}"/>`}
+  if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B+band+4}" stroke="currentColor" stroke-width="2"/><text x="${Math.min(xm+4,W-40)}" y="${T+12}" font-size="12" font-weight="600" fill="currentColor">agora</text>`}
+  g+=`<line id="cur" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-dasharray="3 3" opacity="0"/>`;
+  svg.innerHTML=g;svg._x=v=>(v-L)/(W-L-R)*1440;svg._px=x;
+  tipFor(current(series)||series[0]);
+}
+function tipFor(s,mark){if(!s){$('#tip').textContent='';return}
+  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh · OMIE ${eur(s.p,1)} €/MWh`;
+  const c=svg.querySelector('#cur');if(c&&mark){const xm=svg._px(s.l.h*60+s.l.m+s.d/120);c.setAttribute('x1',xm);c.setAttribute('x2',xm);c.setAttribute('opacity','.6')}}
+svg.addEventListener('pointermove',e=>{if(!series.length||!svg._x)return;const r=svg.getBoundingClientRect(),mm=svg._x(e.clientX-r.left);
+  const s=series.find(s=>{const m0=s.l.h*60+s.l.m;return mm>=m0&&mm<m0+s.d/60});if(s)tipFor(s,true)});
+svg.addEventListener('pointerleave',()=>{const c=svg.querySelector('#cur');if(c)c.setAttribute('opacity','0')});
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function heat(){
+  $('#heatT').textContent=`Hora a hora · ${day==='hoje'?'hoje':'amanhã'}`;
+  if(!series.length){$('#heat').innerHTML='<p class="mute">Sem dados.</p>';return}
+  const hrs=[];for(const s of series){const h=s.l.h;(hrs[h]=hrs[h]||{f:0,d:0,v:new Set()});hrs[h].f+=s.f*s.d;hrs[h].d+=s.d;hrs[h].v.add(s.v)}
+  const av=hrs.map(h=>h&&h.f/h.d).filter(v=>v!=null),mn=Math.min(...av),mx=Math.max(...av),nowH=lp(Date.now()).h;
+  $('#heat').innerHTML=hrs.map((h,i)=>{if(!h)return '';const f=h.f/h.d,c=color(f,mn,mx),t=(mx>mn?(f-mn)/(mx-mn):.5),dark=t>.25&&t<.75;
+    const per=h.v.size>1?'misto':(h.v.has(true)?'vazio':'fora vazio');
+    return `<div class="${day==='hoje'&&i<nowH?'past':''}" style="background:${c};color:${dark?'#111':'#fff'}">${String(i).padStart(2,'0')}h · ${per}<b class="num">${eur(f)}</b></div>`}).join('');
+}
+
+function finder(){
+  const h=parseFloat(String($('#fH').value).replace(',','.')),kw=parseFloat(String($('#fKw').value).replace(',','.'));
+  if(!(h>0)){$('#findRes').textContent='';return}
+  cfg.hrs=h;if(kw>0)cfg.kw=kw;sv('cfg',cfg);
+  const all=slots(),n=Date.now()/1000,b=bestWindow(all,h,n),dH=dateOf(0),dA=dateOf(1);
+  if(!b){$('#findRes').innerHTML='<span class="mute">Ainda não há preços publicados suficientes para essa duração.</span>';return}
+  const lab=l=>`${l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow]} ${hm(l)}`;
+  const end=lp((b.e.t+b.e.d)*1000);
+  const kwh=kw>0?kw*h:0;
+  // custo se começar já
+  const fut=all.filter(s=>s.t+s.d>n);let dur=0,sum=0;for(const s of fut){if(dur>=h*3600)break;const tk=Math.min(s.d,h*3600-dur);dur+=tk;sum+=s.f*tk}
+  const nowAvg=dur>=h*3600?sum/dur:null;
+  $('#findRes').innerHTML=`<b class="num">${lab(b.s.l)} → ${hm(end)}</b>média ${eur(b.avg)} €/kWh`+
+    (kwh?` · ${eur(kwh,1)} kWh ≈ <strong>${eur(kwh*b.avg,2)} €</strong>`:'')+
+    (nowAvg&&kwh?`<br><span class="mute">Se começar agora: ${eur(nowAvg)} €/kWh ≈ ${eur(kwh*nowAvg,2)} € (poupa ${eur(kwh*(nowAvg-b.avg),2)} €)</span>`:'');
+}
+
+// parâmetros
+const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'iva'};
+function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
+for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=id==='cTar'?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg',cfg);render()});
+$('#cNov').addEventListener('change',e=>{cfg.novos=e.target.checked;sv('cfg',cfg);render()});
+$('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw};sv('cfg',cfg);fillCfg();render()});
+$('#fH').addEventListener('input',finder);$('#fKw').addEventListener('input',finder);
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const [h,k]=b.dataset.p.split(',');$('#fH').value=h;$('#fKw').value=k;finder()}));
+$('#tHoje').addEventListener('click',()=>{day='hoje';render()});
+$('#tAmanha').addEventListener('click',()=>{day='amanha';render()});
+$('#refresh').addEventListener('click',fetchPrices);
+
+// importação manual
+$('#iDate').value=dateOf(0);
+$('#iGo').addEventListener('click',()=>{
+  const v=$('#iTxt').value.trim().split(/[\s;]+/).filter(Boolean).map(x=>parseFloat(x.replace(',','.')));
+  const dStr=$('#iDate').value;
+  if(!(v.length===24||v.length===96||v.length===23||v.length===25||v.length===92||v.length===100)||v.some(isNaN)){$('#iMsg').textContent=`Encontrei ${v.length} valores; preciso de 24 ou 96 números.`;return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dStr)){$('#iMsg').textContent='Escolha o dia.';return}
+  // meia-noite de Lisboa desse dia
+  const [Y,M,D]=dStr.split('-').map(Number);let t=Date.UTC(Y,M-1,D,0,0)/1000;
+  for(let k=-2;k<=2;k++){const l=lp((t+k*3600)*1000);if(l.date===dStr&&l.h===0&&l.m===0){t+=k*3600;break}}
+  const d=v.length>=92?900:3600;
+  v.forEach((p,i)=>{data[t+i*d]={p,d}});sv('data',data);src='manual';sv('src',src);
+  $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
+});
+
+fillCfg();render();fetchPrices();
+setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
+  if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)(Date.now()-lastFetch>300000?fetchPrices():render())});
+}
+</script>
+</body>
+</html>

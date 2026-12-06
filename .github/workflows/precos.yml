@@ -1,0 +1,32 @@
+name: Preços OMIE
+
+on:
+  schedule:
+    # Os preços do dia seguinte saem por volta das 12h–13h (Lisboa)
+    - cron: "10,40 11,12,13,14 * * *"
+    - cron: "5 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precos
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Descarregar preços
+        run: python scripts/omie.py precos.json
+      - name: Guardar
+        run: |
+          git config user.name "luz-agora-bot"
+          git config user.email "luz-agora-bot@users.noreply.github.com"
+          git add precos.json
+          git diff --cached --quiet || (git commit -m "Preços OMIE $(date -u +%F\ %H:%M)" && git push)
