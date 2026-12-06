@@ -84,6 +84,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="fig"><svg id="chart" role="img" aria-label="Preço final por quarto de hora"></svg></div>
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px"><b>Produção solar prevista</b><span class="mute" id="sunStats"></span></div>
     <div class="fig" style="height:130px"><svg id="sunChart" role="img" aria-label="Produção solar prevista"></svg></div>
+    <div id="sunCheck" style="margin-top:10px;font-size:15px;line-height:1.45"></div>
     <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2.5px dashed currentColor;height:0;border-radius:0"></i>regulado</span><span><i style="background:#f0aa00"></i>sol (kW)</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>consumo base</span></div>
   </div>
 </div>
@@ -203,7 +204,7 @@ footer a{color:inherit}
     <div style="margin:10px 0 18px"><textarea id="iTxt" aria-label="Preços em €/MWh"></textarea><div id="iMsg" class="mute"></div></div>
   </details>
   <footer>
-    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). Previsão solar: Open-Meteo, com o modelo da instalação (12 × 270 W, inversor SolaX X1, sem baterias) acertado com a produção mensal real de 2026 (árvores a sul fazem sombra parcial com o sol abaixo de ~35°; erro mensal médio ~8 %). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
+    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). Previsão solar: Open-Meteo, confirmada com o IPMA (previsão diária para Lisboa e radiação medida na estação mais próxima), com o modelo da instalação (12 × 270 W, inversor SolaX X1, sem baterias) acertado com a produção mensal real de 2026 (árvores a sul fazem sombra parcial com o sol abaixo de ~35°; erro mensal médio ~8 %). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
   </footer>
 </div>
 
@@ -219,7 +220,7 @@ const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}
 let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3){cfg.cal=0.986;cfg.hor=35;cfg.tau=35;cfg.v=3}
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
-let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0;
+let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
 
 const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23',timeZoneName:'shortOffset'});
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], WPT=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -227,6 +228,7 @@ const memo=new Map();
 function lp(ms){let r=memo.get(ms);if(r)return r;const o={};for(const p of fmt.formatToParts(new Date(ms)))o[p.type]=p.value;
   r={date:`${o.year}-${o.month}-${o.day}`,h:+o.hour,m:+o.minute,dow:WD.indexOf(o.weekday),summer:o.timeZoneName!=='GMT'};memo.set(ms,r);return r}
 const hm=l=>String(l.h).padStart(2,'0')+':'+String(l.m).padStart(2,'0');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=(v,d=3)=>v.toLocaleString('pt-PT',{minimumFractionDigits:d,maximumFractionDigits:d});
 
 function vazio(l){const m=l.h*60+l.m,d=l.dow;
@@ -254,9 +256,23 @@ function sunpos(ts){const d=new Date(ts*1000),y0=Date.UTC(d.getUTCFullYear(),0,1
   const cz=Math.max(-1,Math.min(1,Math.sin(la)*Math.sin(dc)+Math.cos(la)*Math.cos(dc)*Math.cos(ha))),zen=Math.acos(cz);
   return [90-zen/RAD,Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(la)-Math.tan(dc)*Math.cos(la))/RAD+180]}
 function cosInc(el,az){const z=(90-el)*RAD,b=cfg.tilt*RAD;return Math.cos(z)*Math.cos(b)+Math.sin(z)*Math.sin(b)*Math.cos((az-180-cfg.az)*RAD)}
+// confirmação meteorológica: IPMA (previsão do dia e radiação medida) ajusta a previsão Open-Meteo
+const KIPMA={1:.95,2:.85,3:.65,5:.75,22:.9,16:.6,24:.55,25:.5,27:.4,4:.35,17:.35,26:.35,18:.25};
+const kIpma=t=>KIPMA[t]??((t>=6&&t<=15)||(t>=19&&t<=21)||t===23||t>=28?.3:.6);
+const csGhi=ts=>{const el=sunpos(ts)[0];if(el<=0)return 0;const cz=Math.sin(el*RAD);return 1098*cz*Math.exp(-.057/cz)};
+function wxPrep(){dayScale={};nowc=null;
+  const acc={};for(const t in solarRaw){const x=solarRaw[t];if(x.ghi==null)continue;const cs=csGhi(+t+450);if(cs<20)continue;const d=lp(t*1000).date;(acc[d]=acc[d]||[0,0]);acc[d][0]+=x.ghi;acc[d][1]+=cs}
+  for(const f of (ipma&&ipma.forecast)||[]){const a=acc[f.date];if(!a||a[1]<=0)continue;const kom=a[0]/a[1];if(kom<.05)continue;
+    const ki=kIpma(f.type);dayScale[f.date]={s:Math.max(.5,Math.min(1.5,((kom+ki)/2)/kom)),kom,ki,f}}
+  const ob=ipma&&ipma.obs&&ipma.obs.rad;if(ob&&ob.length){const [te,w]=ob[ob.length-1];
+    if(Date.now()/1000-te<3*3600){let om=0,n=0;for(let u=te-3600;u<te;u+=900){const x=solarRaw[u];if(x&&x.ghi!=null){om+=x.ghi;n++}}
+      if(n){om/=n;nowc={te,w,om,r:om>60?Math.max(.3,Math.min(1.5,w/om)):null}}}}}
+function wxf(t){const d=dayScale[lp(t*1000).date],base=d?d.s:1;
+  if(nowc&&nowc.r){const w=Math.max(0,1-Math.abs(t-nowc.te)/(4*3600));return base*(1-w)+nowc.r*w}return base}
 // sombra: quando o sol está a sul e abaixo da altura das árvores, só chega a luz difusa
 function pv1(t){const x=solarRaw[t];if(!x||!(x.g>0))return 0;let g=x.g;
   if(x.dn&&cfg.hor>0){const [el,az]=sunpos(t+450);if(el<cfg.hor&&az>=90&&az<=270)g=Math.max(0,g-x.dn*Math.max(0,cosInc(el,az))*(1-cfg.tau/100))}
+  g*=wxf(t);
   const tc=(x.ta??15)+g/800*25;
   const p=g/1000*cfg.kwp*(1-cfg.loss/100)*(1-0.004*(tc-25))*cfg.cal;return Math.max(0,Math.min(p,cfg.inv))}
 function pv(t,d){let s=0,n=0;for(let u=t;u<t+d;u+=900){s+=pv1(u);n++}return n?s/n:0}
@@ -264,14 +280,15 @@ const hasSun=t=>solarRaw[t]!==undefined;
 function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l),d=data[t].d;return {t,d,p:data[t].p,l,...x,pv:pv(t,d),sun:hasSun(t)}})}
 async function fetchSolar(){
   let j=null,from='';
-  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.95&longitude=-9.04&minutely_15=global_tilted_irradiance,direct_normal_irradiance,temperature_2m&tilt=${cfg.tilt}&azimuth=${cfg.az}&past_days=1&forecast_days=3&timeformat=unixtime&timezone=GMT`,{cache:'no-store'});
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.95&longitude=-9.04&minutely_15=global_tilted_irradiance,direct_normal_irradiance,shortwave_radiation,temperature_2m&daily=sunshine_duration,sunrise,sunset&tilt=${cfg.tilt}&azimuth=${cfg.az}&past_days=1&forecast_days=3&timeformat=unixtime&timezone=GMT`,{cache:'no-store'});
     if(r.ok){j=await r.json();from='Open-Meteo'}}catch(e){}
   if(!j||!j.minutely_15){try{const r=await fetch('solar.json?'+Date.now(),{cache:'no-store'});if(r.ok){j=await r.json();from='Open-Meteo (cópia diária, 10° SSW)'}}catch(e){}}
   lastSolar=Date.now();
-  if(!j||!j.minutely_15)return;
+  try{const r=await fetch('ipma.json?'+Date.now(),{cache:'no-store'});if(r.ok){ipma=await r.json();sv('ipma',ipma)}}catch(e){}
+  if(!j||!j.minutely_15){wxPrep();render();return}
   const m=j.minutely_15,o={};
-  m.time.forEach((t,i)=>{const g=m.global_tilted_irradiance[i];if(g==null)return;o[t-900]={g,ta:m.temperature_2m?m.temperature_2m[i]:null,dn:m.direct_normal_irradiance?m.direct_normal_irradiance[i]:null}});
-  solarRaw=o;solarSrc=from;sv('solarRaw',o);sv('solarSrc',from);render();
+  m.time.forEach((t,i)=>{const g=m.global_tilted_irradiance[i];if(g==null)return;o[t-900]={g,ta:m.temperature_2m?m.temperature_2m[i]:null,dn:m.direct_normal_irradiance?m.direct_normal_irradiance[i]:null,ghi:m.shortwave_radiation?m.shortwave_radiation[i]:null}});
+  solarRaw=o;solarSrc=from;solarDaily=j.daily||null;sv('solarRaw',o);sv('solarSrc',from);sv('solarDaily',solarDaily);wxPrep();render();
 }
 function dateOf(off){return lp(Date.now()+off*86400000).date}
 
@@ -331,7 +348,7 @@ function render(){
     $('#nowPrice').textContent='—';$('#nowPer').textContent='—';$('#nowOmie').textContent='';$('#nowCmp').textContent='';$('#nowReg').textContent='';
   }
   {const nowSun=pv(Math.floor(n/900)*900,900),tod=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dHoje).reduce((a,t)=>a+pv1(t)*0.25,0);
-   $('#nowSun').textContent=Object.keys(solarRaw).length?`Sol agora ~${eur(nowSun,1)} kW · hoje ~${eur(tod,1)} kWh previstos${nowSun>cfg.base+0.1?` · sobra ~${eur(nowSun-cfg.base,1)} kW para usar`:''}`:'';}
+   $('#nowSun').textContent=Object.keys(solarRaw).length?`Sol agora ~${eur(nowSun,1)} kW · hoje ~${eur(tod,1)} kWh previstos${nowc&&nowc.r&&nowc.r>=.85?' (sol confirmado pelo IPMA)':''}${nowSun>cfg.base+0.1?` · sobra ~${eur(nowSun-cfg.base,1)} kW para usar`:''}`:'';}
   const b1=bestWindow(all,1,n);
   if(b1){const sl=b1.s.l,dd=sl.date===dHoje?'hoje':(sl.date===dAm?'amanhã':WPT[sl.dow]);
     const isNow=cur&&b1.s.t===cur.t;
@@ -349,7 +366,16 @@ function render(){
     $('#dayStats').textContent=`mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
   {const dd=day==='hoje'?dHoje:dAm,ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd);
    const kwh=ts.reduce((a,t)=>a+pv1(t)*0.25,0),pk=Math.max(0,...ts.map(pv1));
-   $('#sunStats').textContent=ts.length?`~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW · fonte ${solarSrc}`:'sem previsão solar'}
+   $('#sunStats').textContent=ts.length?`~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';
+   const L=[],ds=dayScale[dd],f=((ipma&&ipma.forecast)||[]).find(x=>x.date===dd);
+   if(f)L.push(`<b>IPMA (Lisboa):</b> ${esc(f.desc)} · chuva ${eur(f.rain,0)} %`);
+   if(solarDaily&&solarDaily.time){const i=solarDaily.time.findIndex(t=>lp(t*1000).date===dd);
+     if(i>=0)L.push(`<b>Open-Meteo:</b> ~${eur(solarDaily.sunshine_duration[i]/3600,1)} h de sol · nasce ${hm(lp(solarDaily.sunrise[i]*1000))}, põe-se ${hm(lp(solarDaily.sunset[i]*1000))}`)}
+   if(ds){const d=(ds.s-1)*100;L.push(Math.abs(d)<5?'Os dois serviços concordam: previsão mantida.':(d<0?`O IPMA prevê mais nuvens: produção reduzida ${eur(-d,0)} %.`:`O IPMA prevê mais sol: produção aumentada ${eur(d,0)} %.`))}
+   if(day==='hoje'&&nowc&&ipma.obs){const pc=nowc.om>60?nowc.w/nowc.om*100:null;
+     L.push(`<b>Medido na hora até às ${hm(lp(nowc.te*1000))}</b> em ${esc(ipma.obs.name)} (${eur(ipma.obs.km,0)} km): ${eur(nowc.w,0)} W/m²`+(pc!=null?` para ${eur(nowc.om,0)} previstos → ${pc>=85?'sol confirmado':pc>=50?'menos sol do que o previsto':'pouco sol, nublado'} (${eur(pc,0)} %). As próximas horas foram ajustadas.`:' (sol baixo, sem comparação).'))}
+   else if(day==='hoje'&&ipma&&ipma.obs)L.push('<span class="mute">Ainda sem medição recente da estação IPMA.</span>');
+   $('#sunCheck').innerHTML=L.map(x=>`<div>${x}</div>`).join('')}
   draw();drawSun();heat();finder();versus(all);
 }
 
@@ -476,9 +502,9 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();render();fetchPrices();fetchSolar();
+fillCfg();wxPrep();render();fetchPrices();fetchSolar();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
-  if(Date.now()-lastSolar>3*3600000)fetchSolar();
+  if(Date.now()-lastSolar>30*60000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)(Date.now()-lastFetch>300000?fetchPrices():render())});
 }
