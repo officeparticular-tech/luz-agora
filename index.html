@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="big num" id="nowPrice">—</div>
       <div><span class="chip" id="nowPer">—</span> <span id="nowOmie" class="num"></span></div>
       <div id="nowCmp" style="margin-top:10px;font-size:15px"></div>
+      <div id="nowReg" style="margin-top:6px;font-size:15px;font-weight:600"></div>
     </section>
     <section class="next">
       <div style="font-weight:600">Próximo período mais barato (1 h)</div>
@@ -80,7 +81,41 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="tabs"><button type="button" id="tHoje" aria-pressed="true">Hoje</button><button type="button" id="tAmanha" aria-pressed="false" disabled>Amanhã</button><span class="mute" id="dayStats" style="align-self:center"></span></div>
     <div id="tip"></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Preço final por quarto de hora"></svg></div>
-    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span></div>
+    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2.5px dashed currentColor;height:0;border-radius:0"></i>regulado</span></div>
+  </div>
+</div>
+
+<style>
+.vs{margin-top:22px;border-radius:18px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.vs>div{padding:18px}
+.vs .a{background:var(--ink);color:var(--bg)}
+.vs .b{background:var(--card)}
+.vs h2{margin-bottom:8px}
+.vs .m{font-size:clamp(30px,6vw,40px);font-weight:800;line-height:1.05}
+.vs table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
+.vs td{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.vs td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.verdict{display:inline-block;margin-top:10px;padding:6px 12px;border-radius:99px;font-weight:800;background:var(--em);color:#fff}
+.verdict.hi{background:var(--hi)}
+@media(max-width:760px){.vs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="vs">
+    <div class="a">
+      <h2>Coopérnico vs regulado</h2>
+      <div class="mute" style="color:inherit;opacity:.75" id="vsSub">Estimativa de 30 dias se o mercado ficar como nos dias publicados</div>
+      <table><tbody id="vsTab"></tbody></table>
+      <div id="vsVer"></div>
+    </div>
+    <div class="b">
+      <div class="row">
+        <div class="fld"><label for="kCons">Consumo (kWh/mês)</label><input id="kCons" type="number" min="1" step="10" inputmode="numeric"></div>
+        <div class="fld"><label for="kSv">Em vazio (%)</label><input id="kSv" type="number" min="0" max="100" step="5" inputmode="numeric"></div>
+        <div class="fld"><label for="kKva">Potência</label><select id="kKva"></select></div>
+      </div>
+      <p id="vsBe" style="margin:14px 0 0;font-size:15px"></p>
+      <p class="mute" style="margin:8px 0 0">Inclui energia, potência, IEC e IVA (6 % nos primeiros 200 kWh se a potência for até 6,9 kVA, 23 % no resto). Fica de fora o que é igual nos dois: contribuição audiovisual e taxa DGEG.</p>
+    </div>
   </div>
 </div>
 
@@ -131,7 +166,7 @@ footer a{color:inherit}
 <div class="wrap">
   <details id="cfgBox">
     <summary>Parâmetros do tarifário</summary>
-    <p class="mute" style="margin-top:0">Preço = ((OMIE + k) × (1 + FP) [+ GO] + TAR + IEC) × (1 + IVA). Valores por omissão: tarifário Coopérnico de julho 2026 e TAR 2026 da ERSE (até 20,7 kVA). Atualize as TAR quando a ERSE publicar as de 2027.</p>
+    <p class="mute" style="margin-top:0">Preço = ((OMIE + k) × (1 + FP) [+ GO] + TAR) × (1 + IVA) + IEC × 1,23. “Como na fatura” usa o IVA médio do seu consumo mensal. Valores por omissão: tarifário Coopérnico de julho 2026, TAR 2026 e tarifa regulada bi-horária em vigor desde 1 out. 2026 (ERSE). Atualize TAR e regulado quando a ERSE publicar os preços de 2027.</p>
     <div class="grid3">
       <div><label for="cTar">Tarifário</label><select id="cTar"><option value="base">Base 2.0</option><option value="go">GO 2.0</option></select></div>
       <div><label for="cK">k – margem (€/kWh)</label><input id="cK" type="number" step="0.0001" inputmode="decimal"></div>
@@ -140,7 +175,10 @@ footer a{color:inherit}
       <div><label for="cFv">TAR fora de vazio (€/kWh)</label><input id="cFv" type="number" step="0.0001" inputmode="decimal"></div>
       <div><label for="cV">TAR vazio (€/kWh)</label><input id="cV" type="number" step="0.0001" inputmode="decimal"></div>
       <div><label for="cIec">IEC (€/kWh)</label><input id="cIec" type="number" step="0.0001" inputmode="decimal"></div>
-      <div><label for="cIva">IVA</label><select id="cIva"><option value="23">23 %</option><option value="6">6 %</option><option value="0">Sem IVA</option></select></div>
+      <div><label for="cIva">IVA</label><select id="cIva"><option value="auto">Como na fatura (6 % / 23 %)</option><option value="23">23 % (kWh a mais)</option><option value="0">Sem IVA</option></select></div>
+      <div><label for="cRf">Regulado fora de vazio (€/kWh)</label><input id="cRf" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="cRv">Regulado vazio (€/kWh)</label><input id="cRv" type="number" step="0.0001" inputmode="decimal"></div>
+      <div style="grid-column:1/-1"><label class="chk"><input id="cNum" type="checkbox"> Família numerosa (IVA 6 % até 300 kWh)</label></div>
       <div style="grid-column:1/-1"><label class="chk"><input id="cNov" type="checkbox"> Novos períodos horários ERSE (o contador muda entre jul. e dez. 2027)</label></div>
       <div><button type="button" id="cReset">Repor valores</button></div>
     </div>
@@ -152,7 +190,7 @@ footer a{color:inherit}
     <div style="margin:10px 0 18px"><textarea id="iTxt" aria-label="Preços em €/MWh"></textarea><div id="iMsg" class="mute"></div></div>
   </details>
   <footer>
-    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. Não inclui potência contratada nem taxas fixas.
+    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
   </footer>
 </div>
 
@@ -160,10 +198,12 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,iva:23,novos:false,kw:7.4,hrs:4};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:7.4,hrs:4};
+// potência €/dia sem IVA: [Coopérnico jul. 2026, regulado out. 2026]
+const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg')||{})};
+let cfg={...DEF,...(ld('cfg2')||{})};
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 
@@ -181,9 +221,15 @@ function vazio(l){const m=l.h*60+l.m,d=l.dow;
     const R=l.summer?[[0,540],[840,1200],[1320,1440]]:[[0,570],[780,1110],[1320,1440]];
     return R.some(([a,b])=>m>=a&&m<b)}
   return cfg.novos?(m>=30&&m<450):m<420}
+function ivaE(){if(cfg.ivaMode==='0')return 0;if(cfg.ivaMode==='23'||cfg.kva>6.9||!(cfg.cons>0))return .23;
+  const lim=cfg.numerosa?300:200,sh=Math.min(cfg.cons,lim)/cfg.cons;return .06*sh+.23*(1-sh)}
+const ivaN=()=>cfg.ivaMode==='0'?0:.23;
+const tax=b=>b*(1+ivaE())+cfg.iec*(1+ivaN());
+const regB=v=>v?cfg.regV:cfg.regFV;
 function price(p,l){const v=vazio(l);
   const e=(p/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
-  return {v,e,f:(e+cfg.iec)*(1+cfg.iva/100)}}
+  return {v,e,f:tax(e),r:tax(regB(v))}}
+const ivaLbl=()=>cfg.ivaMode==='0'?'sem IVA':cfg.ivaMode==='23'?'com IVA 23 %':`com IVA médio ${eur(ivaE()*100,0)} % e IEC`;
 
 function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l);return {t,d:data[t].d,p:data[t].p,l,...x}})}
 function dateOf(off){return lp(Date.now()+off*86400000).date}
@@ -232,7 +278,8 @@ function render(){
   const today=all.filter(s=>s.l.date===dHoje);
   // agora
   if(cur){
-    $('#nowLbl').textContent=`Agora · ${hm(cur.l)}–${hm(lp((cur.t+cur.d)*1000))} · preço final ${cfg.iva?'com IVA '+cfg.iva+' %':'sem IVA'}`;
+    $('#nowLbl').textContent=`Agora · ${hm(cur.l)}–${hm(lp((cur.t+cur.d)*1000))} · Coopérnico, ${ivaLbl()}`;
+    {const d=(cur.f/cur.r-1)*100;$('#nowReg').textContent=`Regulado agora: ${eur(cur.r)} € · Coopérnico ${Math.abs(d)<1?'igual':(d>0?eur(d,0)+' % mais cara':eur(-d,0)+' % mais barata')}`}
     $('#nowPrice').innerHTML=`${eur(cur.f)}<small>€/kWh</small>`;
     $('#nowPer').textContent=cur.v?'Vazio':'Fora de vazio';
     $('#nowOmie').textContent=` OMIE ${eur(cur.p,1)} €/MWh`;
@@ -240,12 +287,13 @@ function render(){
       $('#nowCmp').textContent=`${Math.abs(dif)<3?'Perto da':(dif<0?eur(-dif,0)+' % abaixo da':eur(dif,0)+' % acima da')} média de hoje (${eur(avg)} €)`}
   }else{
     $('#nowLbl').textContent=all.length?'Sem preço para este momento':'Sem preços carregados';
-    $('#nowPrice').textContent='—';$('#nowPer').textContent=cur===undefined?'—':'';$('#nowOmie').textContent='';$('#nowCmp').textContent='';
+    $('#nowPrice').textContent='—';$('#nowPer').textContent='—';$('#nowOmie').textContent='';$('#nowCmp').textContent='';$('#nowReg').textContent='';
   }
   const b1=bestWindow(all,1,n);
   if(b1){const sl=b1.s.l,dd=sl.date===dHoje?'hoje':(sl.date===dAm?'amanhã':WPT[sl.dow]);
-    $('#nextWhen').textContent=`${dd} às ${hm(sl)}`;
-    $('#nextInfo').textContent=`média ${eur(b1.avg)} €/kWh${cur?` · ${eur((1-b1.avg/cur.f)*100,0)} % mais barato que agora`:''}`;
+    const isNow=cur&&b1.s.t===cur.t;
+    $('#nextWhen').textContent=isNow?'Já, a partir de agora':`${dd} às ${hm(sl)}`;
+    $('#nextInfo').textContent=`média ${eur(b1.avg)} €/kWh nessa hora`+(cur&&!isNow&&b1.avg<cur.f?` · ${eur((1-b1.avg/cur.f)*100,0)} % mais barato que agora`:'');
   }else{$('#nextWhen').textContent='—';$('#nextInfo').textContent=''}
   // estado
   const lastS=all.length?all[all.length-1]:null,lastT=lastS?lp((lastS.t+lastS.d-1)*1000):null,lastLab=lastT?`${lastT.date===dAm?'amanhã':lastT.date===dHoje?'hoje':lastT.date} às ${hm(lp((lastS.t+lastS.d)*1000)).replace(/^00:00$/,'24:00')}`:'';
@@ -256,7 +304,7 @@ function render(){
   series=all.filter(s=>s.l.date===(day==='hoje'?dHoje:dAm));
   if(series.length){const fs=series.map(s=>s.f),mn=Math.min(...fs),mx=Math.max(...fs),av=series.reduce((a,s)=>a+s.f*s.d,0)/series.reduce((a,s)=>a+s.d,0);
     $('#dayStats').textContent=`mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
-  draw();heat();finder();
+  draw();heat();finder();versus(all);
 }
 
 const svg=$('#chart');
@@ -264,7 +312,7 @@ function draw(){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
   if(!series.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Sem dados para este dia</text>`;return}
   const L=W<520?34:46,R=8,T=10,B=40,band=8;
-  const fs=series.map(s=>s.f),mn=Math.min(0,...fs),mx=Math.max(...fs)*1.08;
+  const fs=series.map(s=>s.f),mn=Math.min(0,...fs),mx=Math.max(...fs,...series.map(s=>s.r))*1.08;
   const y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn)),x=mm=>L+(W-L-R)*mm/1440;
   const cmn=Math.min(...fs),cmx=Math.max(...fs);
   let g='';
@@ -276,19 +324,38 @@ function draw(){
     const past=s.t+s.d<=n;
     g+=`<rect x="${x(m0)}" y="${y(s.f)}" width="${w}" height="${Math.max(1,y(mn)-y(s.f))}" fill="${color(s.f,cmn,cmx)}" opacity="${past&&day==='hoje'?.45:1}" rx="1.5"/>`;
     g+=`<rect x="${x(m0)}" y="${H-B+4}" width="${w+0.5}" height="${band}" fill="${s.v?'var(--em)':'var(--pk)'}" opacity="${s.v?.35:1}"/>`}
+  {let d='';for(const s of series){const m0=s.l.h*60+s.l.m;d+=`${d?'L':'M'}${x(m0)},${y(s.r)}H${x(m0+s.d/60)}`}
+   g+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+   const last=series[series.length-1];g+=`<text x="${W-R}" y="${y(last.r)-6}" text-anchor="end" font-size="12" font-weight="600" fill="currentColor">regulado</text>`}
   if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B+band+4}" stroke="currentColor" stroke-width="2"/><text x="${Math.min(xm+4,W-40)}" y="${T+12}" font-size="12" font-weight="600" fill="currentColor">agora</text>`}
   g+=`<line id="cur" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-dasharray="3 3" opacity="0"/>`;
   svg.innerHTML=g;svg._x=v=>(v-L)/(W-L-R)*1440;svg._px=x;
   tipFor(current(series)||series[0]);
 }
 function tipFor(s,mark){if(!s){$('#tip').textContent='';return}
-  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh · OMIE ${eur(s.p,1)} €/MWh`;
+  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh (regulado ${eur(s.r)}) · OMIE ${eur(s.p,1)} €/MWh`;
   const c=svg.querySelector('#cur');if(c&&mark){const xm=svg._px(s.l.h*60+s.l.m+s.d/120);c.setAttribute('x1',xm);c.setAttribute('x2',xm);c.setAttribute('opacity','.6')}}
 svg.addEventListener('pointermove',e=>{if(!series.length||!svg._x)return;const r=svg.getBoundingClientRect(),mm=svg._x(e.clientX-r.left);
   const s=series.find(s=>{const m0=s.l.h*60+s.l.m;return mm>=m0&&mm<m0+s.d/60});if(s)tipFor(s,true)});
 svg.addEventListener('pointerleave',()=>{const c=svg.querySelector('#cur');if(c)c.setAttribute('opacity','0')});
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
+function versus(all){
+  if(!all.length){$('#vsTab').innerHTML='';$('#vsVer').innerHTML='';$('#vsBe').textContent='';return}
+  const acc={true:[0,0],false:[0,0]};let om=0,od=0;
+  for(const s of all){acc[s.v][0]+=s.p*s.d;acc[s.v][1]+=s.d;om+=s.p*s.d;od+=s.d}
+  const omAll=om/od,omV=acc[true][1]?acc[true][0]/acc[true][1]:omAll,omF=acc[false][1]?acc[false][0]/acc[false][1]:omAll;
+  const coopE=(o,v)=>(o/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
+  const C=Math.max(0,cfg.cons),sh=Math.min(100,Math.max(0,cfg.sv))/100,pot=POT[String(cfg.kva)]||POT['6.9'];
+  const tot=(pv,pf,pd)=>{const en=C*(sh*pv+(1-sh)*pf);return {en:en*(1+ivaE())+C*cfg.iec*(1+ivaN()),pot:30*pd*(1+ivaN())}};
+  const a=tot(coopE(omV,true),coopE(omF,false),pot[0]),b=tot(cfg.regV,cfg.regFV,pot[1]);
+  const ta=a.en+a.pot,tb=b.en+b.pot,dif=ta-tb;
+  const row=(n,x,y)=>`<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`;
+  $('#vsTab').innerHTML=row('','<b>Coopérnico</b>','<b>Regulado</b>')+row('Energia + IEC',eur(a.en,2)+' €',eur(b.en,2)+' €')+row(`Potência ${String(cfg.kva).replace('.',',')} kVA`,eur(a.pot,2)+' €',eur(b.pot,2)+' €')+row('<b>Total 30 dias</b>',`<b class="m">${eur(ta,0)} €</b>`,`<b class="m">${eur(tb,0)} €</b>`);
+  $('#vsVer').innerHTML=Math.abs(dif)<1?'<span class="verdict">Praticamente iguais</span>':`<span class="verdict ${dif>0?'hi':''}">${dif>0?'Regulado':'Coopérnico'} poupa ~${eur(Math.abs(dif),0)} €/mês</span>`;
+  const be=v=>((regB(v)-(v?cfg.tarV:cfg.tarFV)-(cfg.tarifa==='go'?cfg.go:0))/(1+cfg.fp/100)-cfg.k)*1000;
+  $('#vsBe').innerHTML=`O regulado compensa quando o OMIE passa de <b>${eur(be(true),0)} €/MWh</b> em vazio e <b>${eur(be(false),0)} €/MWh</b> fora de vazio. Média OMIE dos dias publicados: <b>${eur(omAll,0)} €/MWh</b>.`;
+}
 function heat(){
   $('#heatT').textContent=`Hora a hora · ${day==='hoje'?'hoje':'amanhã'}`;
   if(!series.length){$('#heat').innerHTML='<p class="mute">Sem dados.</p>';return}
@@ -302,7 +369,7 @@ function heat(){
 function finder(){
   const h=parseFloat(String($('#fH').value).replace(',','.')),kw=parseFloat(String($('#fKw').value).replace(',','.'));
   if(!(h>0)){$('#findRes').textContent='';return}
-  cfg.hrs=h;if(kw>0)cfg.kw=kw;sv('cfg',cfg);
+  cfg.hrs=h;if(kw>0)cfg.kw=kw;sv('cfg2',cfg);
   const all=slots(),n=Date.now()/1000,b=bestWindow(all,h,n),dH=dateOf(0),dA=dateOf(1);
   if(!b){$('#findRes').innerHTML='<span class="mute">Ainda não há preços publicados suficientes para essa duração.</span>';return}
   const lab=l=>`${l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow]} ${hm(l)}`;
@@ -317,11 +384,13 @@ function finder(){
 }
 
 // parâmetros
-const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'iva'};
-function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
-for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=id==='cTar'?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg',cfg);render()});
-$('#cNov').addEventListener('change',e=>{cfg.novos=e.target.checked;sv('cfg',cfg);render()});
-$('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw};sv('cfg',cfg);fillCfg();render()});
+const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva'};
+$('#kKva').innerHTML=Object.keys(POT).map(k=>`<option value="${k}">${k.replace('.',',')} kVA</option>`).join('');
+function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#cNum').checked=!!cfg.numerosa;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
+for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);render()});
+$('#cNov').addEventListener('change',e=>{cfg.novos=e.target.checked;sv('cfg2',cfg);render()});
+$('#cNum').addEventListener('change',e=>{cfg.numerosa=e.target.checked;sv('cfg2',cfg);render()});
+$('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw,cons:cfg.cons,sv:cfg.sv,kva:cfg.kva};sv('cfg2',cfg);fillCfg();render()});
 $('#fH').addEventListener('input',finder);$('#fKw').addEventListener('input',finder);
 document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const [h,k]=b.dataset.p.split(',');$('#fH').value=h;$('#fKw').value=k;finder()}));
 $('#tHoje').addEventListener('click',()=>{day='hoje';render()});
