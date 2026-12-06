@@ -17,6 +17,9 @@ KWP, LOSS, INV = 3.24, 0.14, 3.0
 # kWh por mês, lidos do gráfico SolaX de 2026 (jan–nov)
 REAL = {1: 95, 2: 175, 3: 418, 4: 425, 5: 535, 6: 560,
         7: 565, 8: 485, 9: 415, 10: 290, 11: 130}
+# novembro 2026, kWh por dia (gráfico SolaX; soma 129,4)
+NOV = [7.3, 7.3, 6.9, 7.1, 6.0, 3.2, 4.6, 2.1, 4.1, 1.7, 0.3, 4.5, 9.2, 4.7, 4.0,
+       2.5, 4.2, 2.1, 4.0, 7.4, 0.2, 3.6, 7.8, 3.9, 3.4, 3.1, 3.9, 3.7, 3.3, 3.3]
 
 
 def sunpos(ts, lat=LAT, lon=LON):
@@ -46,12 +49,13 @@ def cos_inc(el, az):
     return math.cos(zen) * math.cos(b) + math.sin(zen) * math.sin(b) * math.cos(gs)
 
 
-def power(gti, dni, ta, el, az, horizon):
+def power(gti, dni, ta, el, az, horizon, tau=0.0):
+    """tau: fração do sol direto que passa pelas árvores quando há sombra."""
     if not gti or gti <= 0:
         return 0.0
     if el < horizon and 90 <= az <= 270 and dni:
         beam = dni * max(0.0, cos_inc(el, az))
-        gti = max(0.0, gti - beam)
+        gti = max(0.0, gti - beam * (1 - tau))
     tc = (ta if ta is not None else 15) + gti / 800 * 25
     p = gti / 1000 * KWP * (1 - LOSS) * (1 - 0.004 * (tc - 25))
     return max(0.0, min(p, INV))
@@ -69,24 +73,35 @@ def main(path="calib.json"):
     for t, g, dn, ta in zip(h["time"], h["global_tilted_irradiance"],
                             h["direct_normal_irradiance"], h["temperature_2m"]):
         el, az = sunpos(t - 1800)  # valores médios da hora anterior
-        rows.append((datetime.fromtimestamp(t - 1800, timezone.utc).month, g, dn, ta, el, az))
+        dt = datetime.fromtimestamp(t - 1800, timezone.utc)
+        rows.append((dt.month, dt.day, g, dn, ta, el, az))
 
     results = []
-    for H in [x * 2.5 for x in range(0, 21)]:
-        model = {m: 0.0 for m in REAL}
-        for m, g, dn, ta, el, az in rows:
-            if m in model:
-                model[m] += power(g, dn, ta, el, az, H)
-        logs = [math.log(REAL[m] / model[m]) for m in REAL if model[m] > 0]
-        cal = math.exp(sum(logs) / len(logs))
-        err = math.sqrt(sum((l - math.log(cal)) ** 2 for l in logs) / len(logs))
-        results.append({"horizon": H, "cal": round(cal, 3), "rms_log": round(err, 4),
-                        "model": {m: round(v, 1) for m, v in model.items()}})
-    best = min(results, key=lambda r: r["rms_log"])
-    out = {"best": best, "real": REAL, "all": results}
+    for H in [x * 2.5 for x in range(4, 19)]:
+        for tau in (0.0, 0.2, 0.35, 0.5, 0.65, 0.8):
+            model = {m: 0.0 for m in REAL}
+            nov = [0.0] * 30
+            for m, dd, g, dn, ta, el, az in rows:
+                if m in model:
+                    p = power(g, dn, ta, el, az, H, tau)
+                    model[m] += p
+                    if m == 11:
+                        nov[dd - 1] += p
+            logs = [math.log(REAL[m] / model[m]) for m in REAL if model[m] > 0]
+            cal = math.exp(sum(logs) / len(logs))
+            e_m = math.sqrt(sum((l - math.log(cal)) ** 2 for l in logs) / len(logs))
+            e_d = math.sqrt(sum((a - cal * b) ** 2 for a, b in zip(NOV, nov)) / 30) / (sum(NOV) / 30)
+            results.append({"horizon": H, "tau": tau, "cal": round(cal, 3),
+                            "err_month": round(e_m, 4), "err_nov_daily": round(e_d, 4),
+                            "score": round(e_m + e_d, 4),
+                            "model": {m: round(v * cal, 1) for m, v in model.items()},
+                            "nov": [round(v * cal, 1) for v in nov]})
+    best = min(results, key=lambda r: r["score"])
+    out = {"best": best, "real": REAL, "nov_real": NOV,
+           "all": [{k: r[k] for k in ("horizon", "tau", "cal", "err_month", "err_nov_daily", "score")} for r in results]}
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
-    print("Melhor: sombra até", best["horizon"], "graus, fator", best["cal"], "erro", best["rms_log"])
+    print("Melhor:", {k: best[k] for k in ("horizon", "tau", "cal", "err_month", "err_nov_daily")})
     return 0
 
 
