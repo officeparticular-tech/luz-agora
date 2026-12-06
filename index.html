@@ -189,6 +189,7 @@ footer a{color:inherit}
       <div><label for="sInv">Máximo do inversor (kW)</label><input id="sInv" type="number" step="0.1" inputmode="decimal"></div>
       <div><label for="sLoss">Perdas do sistema (%)</label><input id="sLoss" type="number" step="1" inputmode="numeric"></div>
       <div><label for="sCal">Fator de acerto</label><input id="sCal" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label for="sHor">Sombra a sul até (° de altura do sol)</label><input id="sHor" type="number" step="2.5" min="0" max="60" inputmode="decimal"></div>
       <div><label for="sBase">Consumo base da casa (kW)</label><input id="sBase" type="number" step="0.05" inputmode="decimal"></div>
       <div style="grid-column:1/-1"><label class="chk"><input id="cNov" type="checkbox"> Novos períodos horários ERSE (o contador muda entre jul. e dez. 2027)</label></div>
       <div><button type="button" id="cReset">Repor valores</button></div>
@@ -201,7 +202,7 @@ footer a{color:inherit}
     <div style="margin:10px 0 18px"><textarea id="iTxt" aria-label="Preços em €/MWh"></textarea><div id="iMsg" class="mute"></div></div>
   </details>
   <footer>
-    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). Previsão solar: Open-Meteo, com o modelo da instalação (12 × 270 W, inversor SolaX X1, sem baterias), a acertar com os registos reais. O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
+    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). Previsão solar: Open-Meteo, com o modelo da instalação (12 × 270 W, inversor SolaX X1, sem baterias) acertado com a produção mensal real de 2026 (sombra das árvores a sul até ~30° de altura do sol; erro médio ~7 %). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
   </footer>
 </div>
 
@@ -209,12 +210,12 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:1,base:0.25};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:1,hor:30,base:0.25};
 // potência €/dia sem IVA: [Coopérnico jul. 2026, regulado out. 2026]
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.hor===undefined)cfg.hor=30;
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0;
@@ -243,20 +244,32 @@ function price(p,l){const v=vazio(l);
   return {v,e,f:tax(e),r:tax(regB(v))}}
 const ivaLbl=()=>cfg.ivaMode==='0'?'sem IVA':cfg.ivaMode==='23'?'com IVA 23 %':`com IVA médio ${eur(ivaE()*100,0)} % e IEC`;
 
-function pv1(t){const x=solarRaw[t];if(!x||!(x.g>0))return 0;const tc=(x.ta??15)+x.g/800*25;
-  const p=x.g/1000*cfg.kwp*(1-cfg.loss/100)*(1-0.004*(tc-25))*cfg.cal;return Math.max(0,Math.min(p,cfg.inv))}
+const RAD=Math.PI/180;
+function sunpos(ts){const d=new Date(ts*1000),y0=Date.UTC(d.getUTCFullYear(),0,1),doy=Math.floor((ts*1000-y0)/864e5)+1,hr=d.getUTCHours()+d.getUTCMinutes()/60;
+  const g=2*Math.PI/365*(doy-1+(hr-12)/24);
+  const eqt=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  const dc=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const ha=((hr*60+eqt+4*-9.04)/4-180)*RAD,la=38.95*RAD;
+  const cz=Math.max(-1,Math.min(1,Math.sin(la)*Math.sin(dc)+Math.cos(la)*Math.cos(dc)*Math.cos(ha))),zen=Math.acos(cz);
+  return [90-zen/RAD,Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(la)-Math.tan(dc)*Math.cos(la))/RAD+180]}
+function cosInc(el,az){const z=(90-el)*RAD,b=cfg.tilt*RAD;return Math.cos(z)*Math.cos(b)+Math.sin(z)*Math.sin(b)*Math.cos((az-180-cfg.az)*RAD)}
+// sombra: quando o sol está a sul e abaixo da altura das árvores, só chega a luz difusa
+function pv1(t){const x=solarRaw[t];if(!x||!(x.g>0))return 0;let g=x.g;
+  if(x.dn&&cfg.hor>0){const [el,az]=sunpos(t+450);if(el<cfg.hor&&az>=90&&az<=270)g=Math.max(0,g-x.dn*Math.max(0,cosInc(el,az)))}
+  const tc=(x.ta??15)+g/800*25;
+  const p=g/1000*cfg.kwp*(1-cfg.loss/100)*(1-0.004*(tc-25))*cfg.cal;return Math.max(0,Math.min(p,cfg.inv))}
 function pv(t,d){let s=0,n=0;for(let u=t;u<t+d;u+=900){s+=pv1(u);n++}return n?s/n:0}
 const hasSun=t=>solarRaw[t]!==undefined;
 function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l),d=data[t].d;return {t,d,p:data[t].p,l,...x,pv:pv(t,d),sun:hasSun(t)}})}
 async function fetchSolar(){
   let j=null,from='';
-  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.95&longitude=-9.04&minutely_15=global_tilted_irradiance,temperature_2m&tilt=${cfg.tilt}&azimuth=${cfg.az}&past_days=1&forecast_days=3&timeformat=unixtime&timezone=GMT`,{cache:'no-store'});
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.95&longitude=-9.04&minutely_15=global_tilted_irradiance,direct_normal_irradiance,temperature_2m&tilt=${cfg.tilt}&azimuth=${cfg.az}&past_days=1&forecast_days=3&timeformat=unixtime&timezone=GMT`,{cache:'no-store'});
     if(r.ok){j=await r.json();from='Open-Meteo'}}catch(e){}
   if(!j||!j.minutely_15){try{const r=await fetch('solar.json?'+Date.now(),{cache:'no-store'});if(r.ok){j=await r.json();from='Open-Meteo (cópia diária, 10° SSW)'}}catch(e){}}
   lastSolar=Date.now();
   if(!j||!j.minutely_15)return;
   const m=j.minutely_15,o={};
-  m.time.forEach((t,i)=>{const g=m.global_tilted_irradiance[i];if(g==null)return;o[t-900]={g,ta:m.temperature_2m?m.temperature_2m[i]:null}});
+  m.time.forEach((t,i)=>{const g=m.global_tilted_irradiance[i];if(g==null)return;o[t-900]={g,ta:m.temperature_2m?m.temperature_2m[i]:null,dn:m.direct_normal_irradiance?m.direct_normal_irradiance[i]:null}});
   solarRaw=o;solarSrc=from;sv('solarRaw',o);sv('solarSrc',from);render();
 }
 function dateOf(off){return lp(Date.now()+off*86400000).date}
@@ -434,7 +447,7 @@ function finder(){
 }
 
 // parâmetros
-const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sBase:'base'};
+const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sHor:'hor',sBase:'base'};
 $('#kKva').innerHTML=Object.keys(POT).map(k=>`<option value="${k}">${k.replace('.',',')} kVA</option>`).join('');
 function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#cNum').checked=!!cfg.numerosa;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
 for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);if(id==='sTilt'||id==='sAz')fetchSolar();render()});
