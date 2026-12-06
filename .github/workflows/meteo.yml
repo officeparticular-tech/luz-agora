@@ -1,0 +1,38 @@
+name: Meteorologia (sol)
+
+on:
+  schedule:
+    # De meia em meia hora durante o dia (UTC), de 3 em 3 horas à noite
+    - cron: "15,45 7-18 * * *"
+    - cron: "15 0,3,21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dados
+  cancel-in-progress: false
+
+jobs:
+  meteo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Previsão solar (Open-Meteo)
+        run: python scripts/solar.py solar.json
+      - name: Confirmação IPMA
+        run: python scripts/ipma.py ipma.json
+      - name: Guardar
+        run: |
+          git config user.name "luz-agora-bot"
+          git config user.email "luz-agora-bot@users.noreply.github.com"
+          for f in solar.json ipma.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          if ! git diff --cached --quiet; then
+            git commit -m "Meteorologia $(date -u +%F\ %H:%M)"
+            git pull --rebase
+            git push
+          fi
