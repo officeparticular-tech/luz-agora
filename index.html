@@ -90,6 +90,33 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 
 <style>
+.plan{margin-top:22px;border:1.5px solid var(--line);border-radius:18px;padding:18px}
+.plan ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.plan li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border-radius:12px;background:var(--card)}
+.plan li .t{font-size:21px;font-weight:800;line-height:1.2}.plan li .t span{white-space:nowrap}
+.plan li .c{text-align:right;font-weight:800;white-space:nowrap}
+.plan li .x{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.plan .sol{display:inline-block;padding:1px 8px;border-radius:99px;background:#f0aa00;color:#111;font-size:13px;font-weight:600;margin-left:6px}
+.ed{display:grid;gap:12px;padding-bottom:18px}
+.ed fieldset{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.ed fieldset .wide{grid-column:span 2}
+</style>
+<div class="wrap">
+  <section class="plan">
+    <h2>Plano para os aparelhos</h2>
+    <p class="mute" id="planSub" style="margin:-4px 0 12px">Melhor hora para cada aparelho, contando com o sol que sobra e o preço de cada quarto de hora.</p>
+    <ol id="planList"></ol>
+    <p class="mute" id="planTot" style="margin:12px 0 0"></p>
+  </section>
+  <details id="apBox">
+    <summary>Editar aparelhos</summary>
+    <p class="mute" style="margin-top:0">Potências estimadas: corrija com a etiqueta do aparelho ou o consumo real. “Janela” é quando pode funcionar; “dividir” deixa-o funcionar em vários bocados (ex.: desumidificadores). O consumo base (frigoríficos, routers, TV, carregadores) está em Parâmetros → Painéis solares.</p>
+    <div class="ed" id="apEd"></div>
+    <div style="padding-bottom:18px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="apAdd">Adicionar aparelho</button><button type="button" id="apReset">Repor lista sugerida</button></div>
+  </details>
+</div>
+
+<style>
 .vs{margin-top:22px;border-radius:18px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .vs>div{padding:18px}
 .vs .a{background:var(--ink);color:var(--bg)}
@@ -192,7 +219,7 @@ footer a{color:inherit}
       <div><label for="sCal">Fator de acerto</label><input id="sCal" type="number" step="0.01" inputmode="decimal"></div>
       <div><label for="sHor">Sombra a sul até (° de altura do sol)</label><input id="sHor" type="number" step="2.5" min="0" max="60" inputmode="decimal"></div>
       <div><label for="sTau">Sol que passa pelas árvores (%)</label><input id="sTau" type="number" step="5" min="0" max="100" inputmode="numeric"></div>
-      <div><label for="sBase">Consumo base da casa (kW)</label><input id="sBase" type="number" step="0.05" inputmode="decimal"></div>
+      <div><label for="sBase">Consumo base: frigoríficos, routers, TV… (kW)</label><input id="sBase" type="number" step="0.05" inputmode="decimal"></div>
       <div style="grid-column:1/-1"><label class="chk"><input id="cNov" type="checkbox"> Novos períodos horários ERSE (o contador muda entre jul. e dez. 2027)</label></div>
       <div><button type="button" id="cReset">Repor valores</button></div>
     </div>
@@ -212,12 +239,19 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.986,hor:35,tau:35,base:0.25,v:3};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.986,hor:35,tau:35,base:0.3,v:4};
+const APPS=[
+  {name:'Carro elétrico (16 A)',kw:3.7,h:3,from:'19:00',to:'08:00',split:false,on:true,usual:'00:00'},
+  {name:'Motor da piscina (1 CV)',kw:0.9,h:2,from:'09:00',to:'19:00',split:false,on:true,usual:'14:00'},
+  {name:'Desumidificadores (2)',kw:0.5,h:6,from:'00:00',to:'24:00',split:true,on:true,usual:''},
+  {name:'Máquina de lavar loiça',kw:0.8,h:2,from:'00:00',to:'24:00',split:false,on:true,usual:''},
+  {name:'Máquina de lavar roupa',kw:0.5,h:2,from:'00:00',to:'24:00',split:false,on:true,usual:''},
+  {name:'Máquina de secar roupa',kw:1.2,h:1.5,from:'00:00',to:'24:00',split:false,on:true,usual:''}];
 // potência €/dia sem IVA: [Coopérnico jul. 2026, regulado out. 2026]
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3){cfg.cal=0.986;cfg.hor=35;cfg.tau=35;cfg.v=3}
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v!==4){cfg.base=0.3;cfg.v=4}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
@@ -376,7 +410,7 @@ function render(){
      L.push(`<b>Medido na hora até às ${hm(lp(nowc.te*1000))}</b> em ${esc(ipma.obs.name)} (${eur(ipma.obs.km,0)} km): ${eur(nowc.w,0)} W/m²`+(pc!=null?` para ${eur(nowc.om,0)} previstos → ${pc>=85?'sol confirmado':pc>=50?'menos sol do que o previsto':'pouco sol, nublado'} (${eur(pc,0)} %). As próximas horas foram ajustadas.`:' (sol baixo, sem comparação).'))}
    else if(day==='hoje'&&ipma&&ipma.obs)L.push('<span class="mute">Ainda sem medição recente da estação IPMA.</span>');
    $('#sunCheck').innerHTML=L.map(x=>`<div>${x}</div>`).join('')}
-  draw();drawSun();heat();finder();versus(all);
+  draw();drawSun();heat();finder();versus(all);renderPlan(all);
 }
 
 const svg=$('#chart');
@@ -452,6 +486,67 @@ function heat(){
     return `<div class="${day==='hoje'&&i<nowH?'past':''}" style="background:${c};color:${dark?'#111':'#fff'}">${String(i).padStart(2,'0')}h · ${per}<b class="num">${eur(f)}</b>${h.pv/h.d>0.05?`sol ${eur(h.pv/h.d,1)} kW`:''}</div>`}).join('');
 }
 
+const tmin=x=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(x||'').trim());return m?Math.min(1440,+m[1]*60+ +m[2]):null};
+function inWin(a,l){const f=tmin(a.from)??0,t=tmin(a.to)??1440,m=l.h*60+l.m;return f<=t?(m>=f&&m<t):(m>=f||m<t)}
+function plan(all,from){
+  const n=from||Date.now()/1000,fut=all.filter(s=>s.t+s.d>n),sur={};for(const s of fut)sur[s.t]=Math.max(0,s.pv-cfg.base);
+  const apps=cfg.apps.map((a,i)=>({...a,i})).filter(a=>a.on&&a.kw>0&&a.h>0).sort((a,b)=>(a.split-b.split)||(b.kw*b.h-a.kw*a.h)); // primeiro os de bloco fixo, depois os que se dividem
+  const out=[];
+  for(const a of apps){
+    // ocorrências da janela: blocos seguidos de quartos de hora dentro da janela
+    const occ=[];let cur=null;
+    const ovn=(tmin(a.from)??0)>(tmin(a.to)??1440);
+    for(const s of fut){if(inWin(a,s.l)&&(!cur||(cur[cur.length-1].t+cur[cur.length-1].d===s.t&&(ovn||cur[0].l.date===s.l.date)))){(cur=cur||[]).push(s)}else{if(cur)occ.push(cur);cur=inWin(a,s.l)?[s]:null}}
+    if(cur)occ.push(cur);
+    const need=Math.round(a.h*4),cost=(s,sr)=>Math.max(0,a.kw-sr)*s.d/3600*s.f;
+    let best=null;
+    for(const o of occ){if(o.length<need)continue;
+      let pick;
+      if(a.split){pick=[...o].sort((x,y)=>cost(x,sur[x.t])-cost(y,sur[y.t])).slice(0,need).sort((x,y)=>x.t-y.t)}
+      else{let b=null;for(let i=0;i+need<=o.length;i++){let c=0;for(let j=i;j<i+need;j++)c+=cost(o[j],sur[o[j].t]);if(!b||c<b.c-1e-9)b={c,i}}pick=o.slice(b.i,b.i+need)}
+      const c=pick.reduce((x,s)=>x+cost(s,sur[s.t]),0);best={pick,c,o};break}
+    if(!best){out.push({a,none:true});continue}
+    // custo no horário habitual (mesma ocorrência, com o mesmo sol disponível)
+    let usual=null;const um=tmin(a.usual);
+    if(um!=null&&a.usual){const o=best.o,i=o.findIndex(s=>s.l.h*60+s.l.m===um);
+      if(i>=0&&i+need<=o.length){let c=0;for(let j=i;j<i+need;j++)c+=cost(o[j],sur[o[j].t]);usual={c,s:o[i]}}}
+    let solar=0;for(const s of best.pick){const u=Math.min(a.kw,sur[s.t]);solar+=u*s.d/3600;sur[s.t]-=u}
+    out.push({a,pick:best.pick,c:best.c,solar,kwh:a.kw*a.h,usual})}
+  return out.sort((x,y)=>x.none?1:y.none?-1:x.pick[0].t-y.pick[0].t)}
+function blocks(pick){const r=[];for(const s of pick){const l=r[r.length-1];if(l&&l.e===s.t)l.e=s.t+s.d;else r.push({b:s.t,e:s.t+s.d,l:s.l})}return r}
+function renderPlan(all){
+  const dH=dateOf(0),dA=dateOf(1),dl=l=>l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow];
+  const end=t=>hm(lp(t*1000)).replace(/^00:00$/,'24:00');
+  if(!all.length){$('#planList').innerHTML='<li><span class="mute">Sem preços carregados.</span></li>';$('#planTot').textContent='';return}
+  const t0=day==='amanha'?(all.find(s=>s.l.date===dA)||{}).t:null;
+  $('#planSub').textContent=day==='amanha'?'Plano para amanhã (use os separadores Hoje/Amanhã do gráfico), contando com o sol que sobra e o preço de cada quarto de hora.':'Próxima vez de cada aparelho a partir de agora, contando com o sol que sobra e o preço de cada quarto de hora. Veja amanhã no separador do gráfico.';
+  const P=plan(all,t0);let tot=0,save=0,sol=0;
+  $('#planList').innerHTML=P.map(r=>{
+    if(r.none)return `<li><div><b>${esc(r.a.name)}</b></div><div class="x">Ainda não há preços publicados para toda a janela (${esc(r.a.from)}–${esc(r.a.to)}).</div></li>`;
+    const bl=blocks(r.pick),pct=r.solar/r.kwh*100;tot+=r.c;sol+=r.solar;
+    const when=bl.map((b,i)=>`<span>${i===0||lp(b.b*1000).date!==lp(bl[i-1].b*1000).date?dl(lp(b.b*1000))+' ':''}${hm(lp(b.b*1000))}–${end(b.e)}</span>`).join(', ');
+    let x=`${eur(r.kwh,1)} kWh · ${eur(r.c/r.kwh)} €/kWh`;
+    if(r.usual){const d=r.usual.c-r.c;save+=Math.max(0,d);x+=` · no horário habitual (${esc(r.a.usual)}) custaria ${eur(r.usual.c,2)} €${d>0.005?` → poupa ${eur(d,2)} €`:' → o habitual já é o melhor'}`}
+    return `<li><div><b>${esc(r.a.name)}</b>${pct>=5?`<span class="sol">sol ${eur(pct,0)} %</span>`:''}<div class="t">${when}</div></div><div class="c">${eur(r.c,2)} €</div><div class="x">${x}</div></li>`}).join('');
+  $('#planTot').textContent=`Total do plano ≈ ${eur(tot,2)} €${sol>0.05?` · ${eur(sol,1)} kWh vindos do sol`:''}${save>0.005?` · poupança face ao habitual ≈ ${eur(save,2)} €`:''}. Preços com IVA e IEC.`;
+}
+function renderEd(){
+  $('#apEd').innerHTML=cfg.apps.map((a,i)=>`<fieldset data-i="${i}">
+    <div class="wide"><label for="an${i}">Aparelho</label><input id="an${i}" data-k="name" value="${esc(a.name)}"></div>
+    <div><label for="ak${i}">Potência (kW)</label><input id="ak${i}" data-k="kw" type="number" step="0.05" inputmode="decimal" value="${a.kw}"></div>
+    <div><label for="ah${i}">Horas</label><input id="ah${i}" data-k="h" type="number" step="0.25" inputmode="decimal" value="${a.h}"></div>
+    <div><label for="af${i}">Janela de</label><input id="af${i}" data-k="from" type="time" value="${esc(a.from==='24:00'?'23:59':a.from)}"></div>
+    <div><label for="at${i}">até</label><input id="at${i}" data-k="to" value="${esc(a.to)}" inputmode="numeric" placeholder="hh:mm"></div>
+    <div><label for="au${i}">Hora habitual</label><input id="au${i}" data-k="usual" value="${esc(a.usual)}" inputmode="numeric" placeholder="hh:mm"></div>
+    <label class="chk"><input type="checkbox" data-k="split" ${a.split?'checked':''}> Dividir</label>
+    <label class="chk"><input type="checkbox" data-k="on" ${a.on?'checked':''}> Incluir</label>
+    <div><button type="button" data-del="${i}">Remover</button></div></fieldset>`).join('')}
+$('#apEd').addEventListener('change',e=>{const el=e.target,fs=el.closest('fieldset');if(!fs||!el.dataset.k)return;const a=cfg.apps[+fs.dataset.i],k=el.dataset.k;
+  a[k]=el.type==='checkbox'?el.checked:(k==='kw'||k==='h')?(parseFloat(String(el.value).replace(',','.'))||0):el.value.trim();sv('cfg2',cfg);render()});
+$('#apEd').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.del;if(d==null)return;cfg.apps.splice(+d,1);sv('cfg2',cfg);renderEd();render()});
+$('#apAdd').addEventListener('click',()=>{cfg.apps.push({name:'Novo aparelho',kw:1,h:1,from:'00:00',to:'24:00',split:false,on:true,usual:''});sv('cfg2',cfg);renderEd();render()});
+$('#apReset').addEventListener('click',()=>{cfg.apps=JSON.parse(JSON.stringify(APPS));sv('cfg2',cfg);renderEd();render()});
+
 function finder(){
   const h=parseFloat(String($('#fH').value).replace(',','.')),kw=parseFloat(String($('#fKw').value).replace(',','.'));
   if(!(h>0)){$('#findRes').textContent='';return}
@@ -502,7 +597,7 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();wxPrep();render();fetchPrices();fetchSolar();
+fillCfg();renderEd();wxPrep();render();fetchPrices();fetchSolar();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
   if(Date.now()-lastSolar>30*60000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
