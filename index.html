@@ -55,6 +55,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div><span class="chip" id="nowPer">—</span> <span id="nowOmie" class="num"></span></div>
       <div id="nowCmp" style="margin-top:10px;font-size:15px"></div>
       <div id="nowReg" style="margin-top:6px;font-size:15px;font-weight:600"></div>
+      <div id="nowSun" style="margin-top:6px;font-size:15px"></div>
     </section>
     <section class="next">
       <div style="font-weight:600">Próximo período mais barato (1 h)</div>
@@ -81,7 +82,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="tabs"><button type="button" id="tHoje" aria-pressed="true">Hoje</button><button type="button" id="tAmanha" aria-pressed="false" disabled>Amanhã</button><span class="mute" id="dayStats" style="align-self:center"></span></div>
     <div id="tip"></div>
     <div class="fig"><svg id="chart" role="img" aria-label="Preço final por quarto de hora"></svg></div>
-    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2.5px dashed currentColor;height:0;border-radius:0"></i>regulado</span></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px"><b>Produção solar prevista</b><span class="mute" id="sunStats"></span></div>
+    <div class="fig" style="height:130px"><svg id="sunChart" role="img" aria-label="Produção solar prevista"></svg></div>
+    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2.5px dashed currentColor;height:0;border-radius:0"></i>regulado</span><span><i style="background:#f0aa00"></i>sol (kW)</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>consumo base</span></div>
   </div>
 </div>
 
@@ -137,13 +140,13 @@ input,select{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px soli
 <div class="wrap two">
   <section class="card">
     <h2>Quando ligar?</h2>
-    <p class="mute" style="margin:-4px 0 12px">Encontra a janela contínua mais barata nos preços já publicados (ex.: carregar o carro, máquina, termoacumulador).</p>
+    <p class="mute" style="margin:-4px 0 12px">Encontra a janela contínua mais barata nos preços já publicados, contando com a energia solar que sobra do consumo base (o que o sol cobre não paga rede).</p>
     <div class="row">
       <div class="fld"><label for="fH">Duração (horas)</label><input id="fH" type="number" min="0.25" max="24" step="0.25" inputmode="decimal"></div>
       <div class="fld"><label for="fKw">Potência (kW)</label><input id="fKw" type="number" min="0.1" max="50" step="0.1" inputmode="decimal"></div>
     </div>
     <div class="row" style="margin-top:10px">
-      <button type="button" data-p="1,2">Máquina 1 h</button><button type="button" data-p="4,7.4">Carro 4 h</button><button type="button" data-p="8,7.4">Carro 8 h</button>
+      <button type="button" data-p="1.5,2">Máquina 1,5 h</button><button type="button" data-p="1,0.75">Piscina 1 h</button><button type="button" data-p="3,3.7">Carro 3 h (16 A)</button>
     </div>
     <div class="res" id="findRes"></div>
   </section>
@@ -179,6 +182,14 @@ footer a{color:inherit}
       <div><label for="cRf">Regulado fora de vazio (€/kWh)</label><input id="cRf" type="number" step="0.0001" inputmode="decimal"></div>
       <div><label for="cRv">Regulado vazio (€/kWh)</label><input id="cRv" type="number" step="0.0001" inputmode="decimal"></div>
       <div style="grid-column:1/-1"><label class="chk"><input id="cNum" type="checkbox"> Família numerosa (IVA 6 % até 300 kWh)</label></div>
+      <div style="grid-column:1/-1;font-weight:800;margin-top:6px">Painéis solares</div>
+      <div><label for="sKwp">Potência instalada (kWp)</label><input id="sKwp" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label for="sTilt">Inclinação (°)</label><input id="sTilt" type="number" step="1" min="0" max="90" inputmode="numeric"></div>
+      <div><label for="sAz">Orientação</label><select id="sAz"><option value="-90">Este</option><option value="-45">Sudeste</option><option value="0">Sul</option><option value="25">Sul-sudoeste</option><option value="45">Sudoeste</option><option value="90">Oeste</option></select></div>
+      <div><label for="sInv">Máximo do inversor (kW)</label><input id="sInv" type="number" step="0.1" inputmode="decimal"></div>
+      <div><label for="sLoss">Perdas do sistema (%)</label><input id="sLoss" type="number" step="1" inputmode="numeric"></div>
+      <div><label for="sCal">Fator de acerto</label><input id="sCal" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label for="sBase">Consumo base da casa (kW)</label><input id="sBase" type="number" step="0.05" inputmode="decimal"></div>
       <div style="grid-column:1/-1"><label class="chk"><input id="cNov" type="checkbox"> Novos períodos horários ERSE (o contador muda entre jul. e dez. 2027)</label></div>
       <div><button type="button" id="cReset">Repor valores</button></div>
     </div>
@@ -190,7 +201,7 @@ footer a{color:inherit}
     <div style="margin:10px 0 18px"><textarea id="iTxt" aria-label="Preços em €/MWh"></textarea><div id="iMsg" class="mute"></div></div>
   </details>
   <footer>
-    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
+    Preços OMIE (zona Portugal), descarregados todos os dias de <a href="https://www.omie.es/pt">omie.es</a>. Fórmula: <a href="https://prd.coopernico.org/storage/files/tarifario.pdf">tarifário Coopérnico</a>. Períodos: ciclo semanal BTN Portugal continental (domingo todo em vazio; feriados contam como dia normal). Previsão solar: Open-Meteo, com o modelo da instalação (12 × 270 W, inversor SolaX X1, sem baterias), a acertar com os registos reais. O FP real varia a cada 15 min; aqui usa-se o valor médio indicativo, por isso o valor é uma estimativa muito próxima, não a fatura exata. O preço por kWh inclui IVA e IEC; a comparação mensal inclui também a potência contratada.
   </footer>
 </div>
 
@@ -198,7 +209,7 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:7.4,hrs:4};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:1,base:0.25};
 // potência €/dia sem IVA: [Coopérnico jul. 2026, regulado out. 2026]
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
@@ -206,6 +217,7 @@ const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}
 let cfg={...DEF,...(ld('cfg2')||{})};
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
+let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0;
 
 const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23',timeZoneName:'shortOffset'});
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], WPT=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -231,7 +243,22 @@ function price(p,l){const v=vazio(l);
   return {v,e,f:tax(e),r:tax(regB(v))}}
 const ivaLbl=()=>cfg.ivaMode==='0'?'sem IVA':cfg.ivaMode==='23'?'com IVA 23 %':`com IVA médio ${eur(ivaE()*100,0)} % e IEC`;
 
-function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l);return {t,d:data[t].d,p:data[t].p,l,...x}})}
+function pv1(t){const x=solarRaw[t];if(!x||!(x.g>0))return 0;const tc=(x.ta??15)+x.g/800*25;
+  const p=x.g/1000*cfg.kwp*(1-cfg.loss/100)*(1-0.004*(tc-25))*cfg.cal;return Math.max(0,Math.min(p,cfg.inv))}
+function pv(t,d){let s=0,n=0;for(let u=t;u<t+d;u+=900){s+=pv1(u);n++}return n?s/n:0}
+const hasSun=t=>solarRaw[t]!==undefined;
+function slots(){return Object.keys(data).map(Number).sort((a,b)=>a-b).map(t=>{const l=lp(t*1000),x=price(data[t].p,l),d=data[t].d;return {t,d,p:data[t].p,l,...x,pv:pv(t,d),sun:hasSun(t)}})}
+async function fetchSolar(){
+  let j=null,from='';
+  try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=38.95&longitude=-9.04&minutely_15=global_tilted_irradiance,temperature_2m&tilt=${cfg.tilt}&azimuth=${cfg.az}&past_days=1&forecast_days=3&timeformat=unixtime&timezone=GMT`,{cache:'no-store'});
+    if(r.ok){j=await r.json();from='Open-Meteo'}}catch(e){}
+  if(!j||!j.minutely_15){try{const r=await fetch('solar.json?'+Date.now(),{cache:'no-store'});if(r.ok){j=await r.json();from='Open-Meteo (cópia diária, 10° SSW)'}}catch(e){}}
+  lastSolar=Date.now();
+  if(!j||!j.minutely_15)return;
+  const m=j.minutely_15,o={};
+  m.time.forEach((t,i)=>{const g=m.global_tilted_irradiance[i];if(g==null)return;o[t-900]={g,ta:m.temperature_2m?m.temperature_2m[i]:null}});
+  solarRaw=o;solarSrc=from;sv('solarRaw',o);sv('solarSrc',from);render();
+}
 function dateOf(off){return lp(Date.now()+off*86400000).date}
 
 async function fetchPrices(){
@@ -289,6 +316,8 @@ function render(){
     $('#nowLbl').textContent=all.length?'Sem preço para este momento':'Sem preços carregados';
     $('#nowPrice').textContent='—';$('#nowPer').textContent='—';$('#nowOmie').textContent='';$('#nowCmp').textContent='';$('#nowReg').textContent='';
   }
+  {const nowSun=pv(Math.floor(n/900)*900,900),tod=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dHoje).reduce((a,t)=>a+pv1(t)*0.25,0);
+   $('#nowSun').textContent=Object.keys(solarRaw).length?`Sol agora ~${eur(nowSun,1)} kW · hoje ~${eur(tod,1)} kWh previstos${nowSun>cfg.base+0.1?` · sobra ~${eur(nowSun-cfg.base,1)} kW para usar`:''}`:'';}
   const b1=bestWindow(all,1,n);
   if(b1){const sl=b1.s.l,dd=sl.date===dHoje?'hoje':(sl.date===dAm?'amanhã':WPT[sl.dow]);
     const isNow=cur&&b1.s.t===cur.t;
@@ -304,7 +333,10 @@ function render(){
   series=all.filter(s=>s.l.date===(day==='hoje'?dHoje:dAm));
   if(series.length){const fs=series.map(s=>s.f),mn=Math.min(...fs),mx=Math.max(...fs),av=series.reduce((a,s)=>a+s.f*s.d,0)/series.reduce((a,s)=>a+s.d,0);
     $('#dayStats').textContent=`mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
-  draw();heat();finder();versus(all);
+  {const dd=day==='hoje'?dHoje:dAm,ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd);
+   const kwh=ts.reduce((a,t)=>a+pv1(t)*0.25,0),pk=Math.max(0,...ts.map(pv1));
+   $('#sunStats').textContent=ts.length?`~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW · fonte ${solarSrc}`:'sem previsão solar'}
+  draw();drawSun();heat();finder();versus(all);
 }
 
 const svg=$('#chart');
@@ -333,12 +365,26 @@ function draw(){
   tipFor(current(series)||series[0]);
 }
 function tipFor(s,mark){if(!s){$('#tip').textContent='';return}
-  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh (regulado ${eur(s.r)}) · OMIE ${eur(s.p,1)} €/MWh`;
+  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh (regulado ${eur(s.r)}) · OMIE ${eur(s.p,1)} €/MWh${s.pv>0.05?` · sol ~${eur(s.pv,1)} kW`:''}`;
   const c=svg.querySelector('#cur');if(c&&mark){const xm=svg._px(s.l.h*60+s.l.m+s.d/120);c.setAttribute('x1',xm);c.setAttribute('x2',xm);c.setAttribute('opacity','.6')}}
 svg.addEventListener('pointermove',e=>{if(!series.length||!svg._x)return;const r=svg.getBoundingClientRect(),mm=svg._x(e.clientX-r.left);
   const s=series.find(s=>{const m0=s.l.h*60+s.l.m;return mm>=m0&&mm<m0+s.d/60});if(s)tipFor(s,true)});
 svg.addEventListener('pointerleave',()=>{const c=svg.querySelector('#cur');if(c)c.setAttribute('opacity','0')});
 const ro=new ResizeObserver(draw);ro.observe(svg);
+const sunSvg=$('#sunChart');
+function drawSun(){const W=sunSvg.clientWidth,H=sunSvg.clientHeight;if(!W)return;
+  const dd=day==='hoje'?dateOf(0):dateOf(1),ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd).sort((a,b)=>a-b);
+  if(!ts.length){sunSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Sem previsão solar</text>`;return}
+  const L=W<520?34:46,R=8,T=8,B=22,vals=ts.map(pv1),mx=Math.max(1,...vals,cfg.base)*1.1;
+  const x=mm=>L+(W-L-R)*mm/1440,y=v=>T+(H-T-B)*(1-v/mx);
+  let g='';for(let v=0;v<=mx;v+=(mx>2.5?1:0.5))g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${eur(v,1)}</text>`;
+  let d=`M${x(0)},${y(0)}`;ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m;d+=`L${x(m0)},${y(vals[i])}L${x(m0+15)},${y(vals[i])}`});d+=`L${x(1440)},${y(0)}Z`;
+  g+=`<path d="${d}" fill="#f0aa00" opacity=".85"/>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(cfg.base)}" y2="${y(cfg.base)}" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/>`;
+  for(let h=0;h<=24;h+=(W<520?6:3))g+=`<text x="${x(h*60)}" y="${H-6}" text-anchor="${h===0?'start':h===24?'end':'middle'}" font-size="12" fill="currentColor" opacity=".7">${h}h</text>`;
+  if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-width="2"/>`}
+  sunSvg.innerHTML=g}
+const ro2=new ResizeObserver(drawSun);ro2.observe(sunSvg);
 
 function versus(all){
   if(!all.length){$('#vsTab').innerHTML='';$('#vsVer').innerHTML='';$('#vsBe').textContent='';return}
@@ -359,38 +405,42 @@ function versus(all){
 function heat(){
   $('#heatT').textContent=`Hora a hora · ${day==='hoje'?'hoje':'amanhã'}`;
   if(!series.length){$('#heat').innerHTML='<p class="mute">Sem dados.</p>';return}
-  const hrs=[];for(const s of series){const h=s.l.h;(hrs[h]=hrs[h]||{f:0,d:0,v:new Set()});hrs[h].f+=s.f*s.d;hrs[h].d+=s.d;hrs[h].v.add(s.v)}
+  const hrs=[];for(const s of series){const h=s.l.h;(hrs[h]=hrs[h]||{f:0,d:0,pv:0,v:new Set()});hrs[h].f+=s.f*s.d;hrs[h].d+=s.d;hrs[h].pv+=s.pv*s.d;hrs[h].v.add(s.v)}
   const av=hrs.map(h=>h&&h.f/h.d).filter(v=>v!=null),mn=Math.min(...av),mx=Math.max(...av),nowH=lp(Date.now()).h;
   $('#heat').innerHTML=hrs.map((h,i)=>{if(!h)return '';const f=h.f/h.d,c=color(f,mn,mx),t=(mx>mn?(f-mn)/(mx-mn):.5),dark=t>.25&&t<.75;
     const per=h.v.size>1?'misto':(h.v.has(true)?'vazio':'fora vazio');
-    return `<div class="${day==='hoje'&&i<nowH?'past':''}" style="background:${c};color:${dark?'#111':'#fff'}">${String(i).padStart(2,'0')}h · ${per}<b class="num">${eur(f)}</b></div>`}).join('');
+    return `<div class="${day==='hoje'&&i<nowH?'past':''}" style="background:${c};color:${dark?'#111':'#fff'}">${String(i).padStart(2,'0')}h · ${per}<b class="num">${eur(f)}</b>${h.pv/h.d>0.05?`sol ${eur(h.pv/h.d,1)} kW`:''}</div>`}).join('');
 }
 
 function finder(){
   const h=parseFloat(String($('#fH').value).replace(',','.')),kw=parseFloat(String($('#fKw').value).replace(',','.'));
   if(!(h>0)){$('#findRes').textContent='';return}
   cfg.hrs=h;if(kw>0)cfg.kw=kw;sv('cfg2',cfg);
-  const all=slots(),n=Date.now()/1000,b=bestWindow(all,h,n),dH=dateOf(0),dA=dateOf(1);
+  const P=kw>0?kw:1,need=h*3600,all=slots(),n=Date.now()/1000,dH=dateOf(0),dA=dateOf(1);
+  const fut=all.filter(s=>s.t+s.d>n);
+  // custo de uma janela a começar no índice i: só paga a parte que o sol (acima do consumo base) não cobre
+  const win=i=>{let dur=0,cost=0,solar=0,j=i;
+    while(j<fut.length&&dur<need){if(j>i&&fut[j].t!==fut[j-1].t+fut[j-1].d)return null;
+      const tk=Math.min(fut[j].d,need-dur),sur=Math.max(0,fut[j].pv-cfg.base),grid=Math.max(0,P-sur);
+      cost+=grid*tk/3600*fut[j].f;solar+=(P-grid)*tk/3600;dur+=tk;j++}
+    return dur>=need?{cost,solar,s:fut[i],e:fut[j-1]}:null};
+  let b=null;for(let i=0;i<fut.length;i++){const w=win(i);if(w&&(!b||w.cost<b.cost-1e-9))b=w}
   if(!b){$('#findRes').innerHTML='<span class="mute">Ainda não há preços publicados suficientes para essa duração.</span>';return}
-  const lab=l=>`${l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow]} ${hm(l)}`;
-  const end=lp((b.e.t+b.e.d)*1000);
-  const kwh=kw>0?kw*h:0;
-  // custo se começar já
-  const fut=all.filter(s=>s.t+s.d>n);let dur=0,sum=0;for(const s of fut){if(dur>=h*3600)break;const tk=Math.min(s.d,h*3600-dur);dur+=tk;sum+=s.f*tk}
-  const nowAvg=dur>=h*3600?sum/dur:null;
-  $('#findRes').innerHTML=`<b class="num">${lab(b.s.l)} → ${hm(end)}</b>média ${eur(b.avg)} €/kWh`+
-    (kwh?` · ${eur(kwh,1)} kWh ≈ <strong>${eur(kwh*b.avg,2)} €</strong>`:'')+
-    (nowAvg&&kwh?`<br><span class="mute">Se começar agora: ${eur(nowAvg)} €/kWh ≈ ${eur(kwh*nowAvg,2)} € (poupa ${eur(kwh*(nowAvg-b.avg),2)} €)</span>`:'');
+  const lab=l=>`${l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow]} ${hm(l)}`,end=lp((b.e.t+b.e.d)*1000),kwh=P*h;
+  const now=fut.length?win(0):null,pct=b.solar/kwh*100;
+  $('#findRes').innerHTML=`<b class="num">${lab(b.s.l)} → ${hm(end)}</b>${eur(kwh,1)} kWh ≈ <strong>${eur(b.cost,2)} €</strong> (${eur(b.cost/kwh)} €/kWh)`+
+    (pct>=1?`<br>O sol cobre ~${eur(pct,0)} % (${eur(b.solar,1)} kWh grátis)`:'')+
+    (now&&now.s.t!==b.s.t?`<br><span class="mute">Se começar agora: ≈ ${eur(now.cost,2)} € (poupa ${eur(now.cost-b.cost,2)} €)</span>`:'');
 }
 
 // parâmetros
-const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva'};
+const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sBase:'base'};
 $('#kKva').innerHTML=Object.keys(POT).map(k=>`<option value="${k}">${k.replace('.',',')} kVA</option>`).join('');
 function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#cNum').checked=!!cfg.numerosa;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
-for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);render()});
+for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);if(id==='sTilt'||id==='sAz')fetchSolar();render()});
 $('#cNov').addEventListener('change',e=>{cfg.novos=e.target.checked;sv('cfg2',cfg);render()});
 $('#cNum').addEventListener('change',e=>{cfg.numerosa=e.target.checked;sv('cfg2',cfg);render()});
-$('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw,cons:cfg.cons,sv:cfg.sv,kva:cfg.kva};sv('cfg2',cfg);fillCfg();render()});
+$('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw,cons:cfg.cons,sv:cfg.sv,kva:cfg.kva};fetchSolar();sv('cfg2',cfg);fillCfg();render()});
 $('#fH').addEventListener('input',finder);$('#fKw').addEventListener('input',finder);
 document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const [h,k]=b.dataset.p.split(',');$('#fH').value=h;$('#fKw').value=k;finder()}));
 $('#tHoje').addEventListener('click',()=>{day='hoje';render()});
@@ -412,8 +462,9 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();render();fetchPrices();
+fillCfg();render();fetchPrices();fetchSolar();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
+  if(Date.now()-lastSolar>3*3600000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)(Date.now()-lastFetch>300000?fetchPrices():render())});
 }
