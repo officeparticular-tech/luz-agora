@@ -47,7 +47,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div class="wrap">
-  <div class="bar"><h1>Luz agora · Coopérnico bi-horário semanal</h1><button id="refresh" type="button">Atualizar</button></div>
+  <div class="bar"><h1>Luz agora · bi-horário semanal</h1><button id="refresh" type="button">Atualizar</button></div>
   <div class="top">
     <section class="now" aria-live="polite">
       <div class="lbl" id="nowLbl">A carregar preços OMIE…</div>
@@ -85,7 +85,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px"><b>Produção solar prevista</b><span class="mute" id="sunStats"></span></div>
     <div class="fig" style="height:130px"><svg id="sunChart" role="img" aria-label="Produção solar prevista"></svg></div>
     <div id="sunCheck" style="margin-top:10px;font-size:15px;line-height:1.45"></div>
-    <div class="legend"><span><i style="background:var(--em)"></i>barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2.5px dashed currentColor;height:0;border-radius:0"></i>regulado</span><span><i style="background:#f0aa00"></i>sol (kW)</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>consumo base</span></div>
+    <div class="legend"><span><i style="background:var(--em)"></i>indexado barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:none;border-top:3px dashed currentColor;height:0;border-radius:0"></i>EDP (o seu)</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>regulado</span><span><i style="background:#f0aa00"></i>sol (kW)</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>consumo base</span></div>
   </div>
 </div>
 
@@ -125,7 +125,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .vs .m{font-size:clamp(30px,6vw,40px);font-weight:800;line-height:1.05}
 .vs table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
 .vs td{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.vs td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vs td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:10px}
+.vs .tw{overflow-x:auto}
+@media(max-width:600px){.vs .m{font-size:22px}.vs table{font-size:14px}.vs td:first-child{font-size:13px}}
 .verdict{display:inline-block;margin-top:10px;padding:6px 12px;border-radius:99px;font-weight:800;background:var(--em);color:#fff}
 .verdict.hi{background:var(--hi)}
 @media(max-width:760px){.vs{grid-template-columns:minmax(0,1fr)}}
@@ -133,9 +135,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="wrap">
   <div class="vs">
     <div class="a">
-      <h2>Coopérnico vs regulado</h2>
-      <div class="mute" style="color:inherit;opacity:.75" id="vsSub">Estimativa de 30 dias se o mercado ficar como nos dias publicados</div>
-      <table><tbody id="vsTab"></tbody></table>
+      <h2>Estou a poupar?</h2>
+      <div class="mute" style="color:inherit;opacity:.75" id="vsSub">Custo de 30 dias para o seu consumo, com IVA, IEC e potência: o seu contrato contra o indexado (Coopérnico) e o regulado</div>
+      <div class="tw"><table><tbody id="vsTab"></tbody></table></div>
       <div id="vsVer"></div>
     </div>
     <div class="b">
@@ -197,8 +199,15 @@ footer a{color:inherit}
 <div class="wrap">
   <details id="cfgBox">
     <summary>Parâmetros do tarifário</summary>
-    <p class="mute" style="margin-top:0">Preço = ((OMIE + k) × (1 + FP) [+ GO] + TAR) × (1 + IVA) + IEC × 1,23. “Como na fatura” usa o IVA médio do seu consumo mensal. Valores por omissão: tarifário Coopérnico de julho 2026, TAR 2026 e tarifa regulada bi-horária em vigor desde 1 out. 2026 (ERSE). Atualize TAR e regulado quando a ERSE publicar os preços de 2027.</p>
+    <p class="mute" style="margin-top:0">EDP Eletricidade Verde (bi-horário semanal, 6,9 kVA): preços do contrato de 12/12/2026, com 20 % de desconto por débito direto e fatura eletrónica. Se o desconto acabar, ponha 0 %. Indexado: ((OMIE + k) × (1 + FP) [+ GO] + TAR) × (1 + IVA) + IEC × 1,23. “Como na fatura” usa o IVA médio do seu consumo mensal. Valores por omissão: tarifário Coopérnico de julho 2026, TAR 2026 e tarifa regulada bi-horária em vigor desde 1 out. 2026 (ERSE). Atualize TAR e regulado quando a ERSE publicar os preços de 2027.</p>
     <div class="grid3">
+      <div style="grid-column:1/-1;font-weight:800">Contrato atual</div>
+      <div><label for="cCur">Pago a</label><select id="cCur"><option value="edp">EDP Eletricidade Verde</option><option value="coop">Coopérnico indexado</option><option value="reg">Regulado (SU)</option></select></div>
+      <div><label for="eFv">EDP fora de vazio, sem desconto (€/kWh)</label><input id="eFv" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="eV">EDP vazio, sem desconto (€/kWh)</label><input id="eV" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="eP">EDP potência, sem desconto (€/dia)</label><input id="eP" type="number" step="0.0001" inputmode="decimal"></div>
+      <div><label for="eD">Desconto EDP (%)</label><input id="eD" type="number" step="1" min="0" max="100" inputmode="numeric"></div>
+      <div style="grid-column:1/-1;font-weight:800;margin-top:6px">Indexado (para comparar)</div>
       <div><label for="cTar">Tarifário</label><select id="cTar"><option value="base">Base 2.0</option><option value="go">GO 2.0</option></select></div>
       <div><label for="cK">k – margem (€/kWh)</label><input id="cK" type="number" step="0.0001" inputmode="decimal"></div>
       <div><label for="cFp">FP – perdas (%)</label><input id="cFp" type="number" step="0.1" inputmode="decimal"></div>
@@ -239,7 +248,7 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:500,sv:70,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.986,hor:35,tau:35,base:0.3,v:4};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.986,hor:35,tau:35,base:0.3,v:5,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
 const APPS=[
   {name:'Carro elétrico (16 A)',kw:3.7,h:3,from:'19:00',to:'08:00',split:false,on:true,usual:'00:00'},
   {name:'Motor da piscina (1 CV)',kw:0.9,h:2,from:'09:00',to:'19:00',split:false,on:true,usual:'14:00'},
@@ -251,7 +260,7 @@ const APPS=[
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v!==4){cfg.base=0.3;cfg.v=4}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v!==5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67;cfg.v=5}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
@@ -260,7 +269,8 @@ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-d
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], WPT=['dom','seg','ter','qua','qui','sex','sáb'];
 const memo=new Map();
 function lp(ms){let r=memo.get(ms);if(r)return r;const o={};for(const p of fmt.formatToParts(new Date(ms)))o[p.type]=p.value;
-  r={date:`${o.year}-${o.month}-${o.day}`,h:+o.hour,m:+o.minute,dow:WD.indexOf(o.weekday),summer:o.timeZoneName!=='GMT'};memo.set(ms,r);return r}
+  const off=Math.round((Date.UTC(+o.year,+o.month-1,+o.day,+o.hour,+o.minute)-Math.floor(ms/60000)*60000)/1800000);
+  r={date:`${o.year}-${o.month}-${o.day}`,h:+o.hour,m:+o.minute,dow:WD.indexOf(o.weekday),summer:off!==0};memo.set(ms,r);return r}
 const hm=l=>String(l.h).padStart(2,'0')+':'+String(l.m).padStart(2,'0');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=(v,d=3)=>v.toLocaleString('pt-PT',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -276,9 +286,13 @@ function ivaE(){if(cfg.ivaMode==='0')return 0;if(cfg.ivaMode==='23'||cfg.kva>6.9
 const ivaN=()=>cfg.ivaMode==='0'?0:.23;
 const tax=b=>b*(1+ivaE())+cfg.iec*(1+ivaN());
 const regB=v=>v?cfg.regV:cfg.regFV;
+const edpB=v=>(v?cfg.edpV0:cfg.edpFV0)*(1-cfg.edpDesc/100);
+const potDay=k=>{const p=POT[String(cfg.kva)]||POT['6.9'];return k==='edp'?cfg.edpP0*(1-cfg.edpDesc/100):k==='reg'?p[1]:p[0]};
+const NOME={edp:'EDP',coop:'Indexado',reg:'Regulado'};
+const coopE=(o,v)=>(o/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
 function price(p,l){const v=vazio(l);
-  const e=(p/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
-  return {v,e,f:tax(e),r:tax(regB(v))}}
+  const e=coopE(p,v),idx=tax(e),r=tax(regB(v)),edp=tax(edpB(v));
+  return {v,e,idx,r,edp,f:cfg.cur==='coop'?idx:cfg.cur==='reg'?r:edp}}
 const ivaLbl=()=>cfg.ivaMode==='0'?'sem IVA':cfg.ivaMode==='23'?'com IVA 23 %':`com IVA médio ${eur(ivaE()*100,0)} % e IEC`;
 
 const RAD=Math.PI/180;
@@ -370,13 +384,15 @@ function render(){
   const today=all.filter(s=>s.l.date===dHoje);
   // agora
   if(cur){
-    $('#nowLbl').textContent=`Agora · ${hm(cur.l)}–${hm(lp((cur.t+cur.d)*1000))} · Coopérnico, ${ivaLbl()}`;
-    {const d=(cur.f/cur.r-1)*100;$('#nowReg').textContent=`Regulado agora: ${eur(cur.r)} € · Coopérnico ${Math.abs(d)<1?'igual':(d>0?eur(d,0)+' % mais cara':eur(-d,0)+' % mais barata')}`}
+    $('#nowLbl').textContent=`Agora · ${hm(cur.l)}–${hm(lp((cur.t+cur.d)*1000))} · paga na ${NOME[cfg.cur]}, ${ivaLbl()}`;
+    {const others=['edp','coop','reg'].filter(k=>k!==cfg.cur),val={edp:cur.edp,coop:cur.idx,reg:cur.r};
+     $('#nowReg').innerHTML=others.map(k=>{const d=(val[k]/cur.f-1)*100;return `${k==='coop'?'No indexado':NOME[k]}: ${eur(val[k])} € (${Math.abs(d)<1?'igual':d>0?'+'+eur(d,0)+' %':'−'+eur(-d,0)+' %'})`}).join(' · ')}
     $('#nowPrice').innerHTML=`${eur(cur.f)}<small>€/kWh</small>`;
     $('#nowPer').textContent=cur.v?'Vazio':'Fora de vazio';
     $('#nowOmie').textContent=` OMIE ${eur(cur.p,1)} €/MWh`;
-    if(today.length){const avg=today.reduce((a,s)=>a+s.f*s.d,0)/today.reduce((a,s)=>a+s.d,0),dif=(cur.f/avg-1)*100;
+    if(cfg.cur==='coop'&&today.length){const avg=today.reduce((a,s)=>a+s.f*s.d,0)/today.reduce((a,s)=>a+s.d,0),dif=(cur.f/avg-1)*100;
       $('#nowCmp').textContent=`${Math.abs(dif)<3?'Perto da':(dif<0?eur(-dif,0)+' % abaixo da':eur(dif,0)+' % acima da')} média de hoje (${eur(avg)} €)`}
+    else{const nx=all.find(s=>s.t>cur.t&&s.v!==cur.v);$('#nowCmp').textContent=nx?`Preço fixo: passa a ${eur(nx.f)} € às ${hm(nx.l)} (${nx.v?'vazio':'fora de vazio'})`:''}
   }else{
     $('#nowLbl').textContent=all.length?'Sem preço para este momento':'Sem preços carregados';
     $('#nowPrice').textContent='—';$('#nowPer').textContent='—';$('#nowOmie').textContent='';$('#nowCmp').textContent='';$('#nowReg').textContent='';
@@ -418,7 +434,7 @@ function draw(){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
   if(!series.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Sem dados para este dia</text>`;return}
   const L=W<520?34:46,R=8,T=10,B=40,band=8;
-  const fs=series.map(s=>s.f),mn=Math.min(0,...fs),mx=Math.max(...fs,...series.map(s=>s.r))*1.08;
+  const fs=series.map(s=>s.idx),mn=Math.min(0,...fs),mx=Math.max(...fs,...series.map(s=>s.r),...series.map(s=>s.edp))*1.08;
   const y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn)),x=mm=>L+(W-L-R)*mm/1440;
   const cmn=Math.min(...fs),cmx=Math.max(...fs);
   let g='';
@@ -428,18 +444,19 @@ function draw(){
   const n=Date.now()/1000;
   for(const s of series){const m0=s.l.h*60+s.l.m,w=Math.max(1,x(m0+s.d/60)-x(m0)-(s.d<=900&&W>500?1:0.4));
     const past=s.t+s.d<=n;
-    g+=`<rect x="${x(m0)}" y="${y(s.f)}" width="${w}" height="${Math.max(1,y(mn)-y(s.f))}" fill="${color(s.f,cmn,cmx)}" opacity="${past&&day==='hoje'?.45:1}" rx="1.5"/>`;
+    g+=`<rect x="${x(m0)}" y="${y(s.idx)}" width="${w}" height="${Math.max(1,y(mn)-y(s.idx))}" fill="${color(s.idx,cmn,cmx)}" opacity="${past&&day==='hoje'?.45:1}" rx="1.5"/>`;
     g+=`<rect x="${x(m0)}" y="${H-B+4}" width="${w+0.5}" height="${band}" fill="${s.v?'var(--em)':'var(--pk)'}" opacity="${s.v?.35:1}"/>`}
-  {let d='';for(const s of series){const m0=s.l.h*60+s.l.m;d+=`${d?'L':'M'}${x(m0)},${y(s.r)}H${x(m0+s.d/60)}`}
-   g+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4"/>`;
-   const last=series[series.length-1];g+=`<text x="${W-R}" y="${y(last.r)-6}" text-anchor="end" font-size="12" font-weight="600" fill="currentColor">regulado</text>`}
+  const line=(k,dash,wd,lab,dy)=>{let d='';for(const s of series){const m0=s.l.h*60+s.l.m;d+=`${d?'L':'M'}${x(m0)},${y(s[k])}H${x(m0+s.d/60)}`}
+    g+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${wd}" stroke-dasharray="${dash}"/>`;
+    const last=series[series.length-1];g+=`<text x="${W-R}" y="${y(last[k])+dy}" text-anchor="end" font-size="12" font-weight="600" fill="currentColor">${lab}</text>`};
+  line('r','2 4',2,'regulado',14);line('edp','8 4',3,'EDP',-6);
   if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B+band+4}" stroke="currentColor" stroke-width="2"/><text x="${Math.min(xm+4,W-40)}" y="${T+12}" font-size="12" font-weight="600" fill="currentColor">agora</text>`}
   g+=`<line id="cur" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-dasharray="3 3" opacity="0"/>`;
   svg.innerHTML=g;svg._x=v=>(v-L)/(W-L-R)*1440;svg._px=x;
   tipFor(current(series)||series[0]);
 }
 function tipFor(s,mark){if(!s){$('#tip').textContent='';return}
-  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · ${eur(s.f)} €/kWh (regulado ${eur(s.r)}) · OMIE ${eur(s.p,1)} €/MWh${s.pv>0.05?` · sol ~${eur(s.pv,1)} kW`:''}`;
+  $('#tip').textContent=`${hm(s.l)}–${hm(lp((s.t+s.d)*1000))} · ${s.v?'vazio':'fora de vazio'} · EDP ${eur(s.edp)} · indexado ${eur(s.idx)} · regulado ${eur(s.r)} €/kWh · OMIE ${eur(s.p,1)} €/MWh${s.pv>0.05?` · sol ~${eur(s.pv,1)} kW`:''}`;
   const c=svg.querySelector('#cur');if(c&&mark){const xm=svg._px(s.l.h*60+s.l.m+s.d/120);c.setAttribute('x1',xm);c.setAttribute('x2',xm);c.setAttribute('opacity','.6')}}
 svg.addEventListener('pointermove',e=>{if(!series.length||!svg._x)return;const r=svg.getBoundingClientRect(),mm=svg._x(e.clientX-r.left);
   const s=series.find(s=>{const m0=s.l.h*60+s.l.m;return mm>=m0&&mm<m0+s.d/60});if(s)tipFor(s,true)});
@@ -460,21 +477,39 @@ function drawSun(){const W=sunSvg.clientWidth,H=sunSvg.clientHeight;if(!W)return
   sunSvg.innerHTML=g}
 const ro2=new ResizeObserver(drawSun);ro2.observe(sunSvg);
 
+let hist=ld('hist')||null;
+async function fetchHist(){try{const r=await fetch('historico.json?'+Date.now(),{cache:'no-store'});if(r.ok){hist=await r.json();sv('hist',hist);render()}}catch(e){}}
 function versus(all){
-  if(!all.length){$('#vsTab').innerHTML='';$('#vsVer').innerHTML='';$('#vsBe').textContent='';return}
-  const acc={true:[0,0],false:[0,0]};let om=0,od=0;
-  for(const s of all){acc[s.v][0]+=s.p*s.d;acc[s.v][1]+=s.d;om+=s.p*s.d;od+=s.d}
-  const omAll=om/od,omV=acc[true][1]?acc[true][0]/acc[true][1]:omAll,omF=acc[false][1]?acc[false][0]/acc[false][1]:omAll;
-  const coopE=(o,v)=>(o/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
-  const C=Math.max(0,cfg.cons),sh=Math.min(100,Math.max(0,cfg.sv))/100,pot=POT[String(cfg.kva)]||POT['6.9'];
-  const tot=(pv,pf,pd)=>{const en=C*(sh*pv+(1-sh)*pf);return {en:en*(1+ivaE())+C*cfg.iec*(1+ivaN()),pot:30*pd*(1+ivaN())}};
-  const a=tot(coopE(omV,true),coopE(omF,false),pot[0]),b=tot(cfg.regV,cfg.regFV,pot[1]);
-  const ta=a.en+a.pot,tb=b.en+b.pot,dif=ta-tb;
-  const row=(n,x,y)=>`<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`;
-  $('#vsTab').innerHTML=row('','<b>Coopérnico</b>','<b>Regulado</b>')+row('Energia + IEC',eur(a.en,2)+' €',eur(b.en,2)+' €')+row(`Potência ${String(cfg.kva).replace('.',',')} kVA`,eur(a.pot,2)+' €',eur(b.pot,2)+' €')+row('<b>Total 30 dias</b>',`<b class="m">${eur(ta,0)} €</b>`,`<b class="m">${eur(tb,0)} €</b>`);
-  $('#vsVer').innerHTML=Math.abs(dif)<1?'<span class="verdict">Praticamente iguais</span>':`<span class="verdict ${dif>0?'hi':''}">${dif>0?'Regulado':'Coopérnico'} poupa ~${eur(Math.abs(dif),0)} €/mês</span>`;
-  const be=v=>((regB(v)-(v?cfg.tarV:cfg.tarFV)-(cfg.tarifa==='go'?cfg.go:0))/(1+cfg.fp/100)-cfg.k)*1000;
-  $('#vsBe').innerHTML=`O regulado compensa quando o OMIE passa de <b>${eur(be(true),0)} €/MWh</b> em vazio e <b>${eur(be(false),0)} €/MWh</b> fora de vazio. Média OMIE dos dias publicados: <b>${eur(omAll,0)} €/MWh</b>.`;
+  const C=Math.max(0,cfg.cons),sh=Math.min(100,Math.max(0,cfg.sv))/100,K=['edp','coop','reg'];
+  // custo de 30 dias para um OMIE médio (vazio, fora de vazio)
+  const month=(oV,oF)=>{const ev={edp:[edpB(true),edpB(false)],coop:[coopE(oV,true),coopE(oF,false)],reg:[cfg.regV,cfg.regFV]},o={};
+    for(const k of K){const en=C*(sh*ev[k][0]+(1-sh)*ev[k][1])*(1+ivaE())+C*cfg.iec*(1+ivaN()),pot=30*potDay(k)*(1+ivaN());o[k]={en,pot,t:en+pot}}return o};
+  const avg=(arr,f)=>{let a=0,b=0;for(const s of arr){a+=f(s)*s.d;b+=s.d}return b?a/b:null};
+  let rec=null,omAll=null;
+  if(all.length){const om=avg(all,s=>s.p);omAll=om;rec=month(avg(all.filter(s=>s.v),s=>s.p)??om,avg(all.filter(s=>!s.v),s=>s.p)??om)}
+  let h30=null,nd=0;
+  if(hist&&hist.days&&hist.days.length){const ds=hist.days.slice(-30);nd=ds.length;let a=0,b=0,c=0,d=0;
+    for(const x of ds){if(x.v!=null){a+=x.v*x.nv;b+=x.nv}if(x.f!=null){c+=x.f*x.nf;d+=x.nf}}
+    if(b&&d)h30=month(a/b,c/d)}
+  const base=h30||rec;
+  if(!base){$('#vsTab').innerHTML='';$('#vsVer').innerHTML='';$('#vsBe').textContent='';return}
+  const hd=K.map(k=>`<b>${NOME[k]}${k===cfg.cur?' ✓':''}</b>`);
+  const row=(n,c)=>`<tr><td>${n}</td>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
+  let html=row('',hd);
+  if(h30)html+=row(`<b>Últimos ${nd} dias</b>`,K.map(k=>`<b class="m">${eur(h30[k].t,0)} €</b>`));
+  if(rec)html+=row('Preços de hoje/amanhã',K.map(k=>`${eur(rec[k].t,0)} €`));
+  html+=row(`dos quais potência`,K.map(k=>`${eur(base[k].pot,0)} €`));
+  $('#vsTab').innerHTML=html;
+  const mine=base[cfg.cur].t,best=K.reduce((a,k)=>base[k].t<base[a].t?k:a,cfg.cur),d=mine-base[best].t;
+  const vsIdx=cfg.cur!=='coop'?base.coop.t-mine:null;
+  $('#vsVer').innerHTML=(best===cfg.cur||d<1?`<span class="verdict">Está no mais barato${vsIdx!=null&&vsIdx>0?` · poupa ~${eur(vsIdx,0)} €/mês face ao indexado`:''}</span>`
+    :`<span class="verdict hi">${NOME[best]} ficaria ~${eur(d,0)} €/mês mais barato${best==='coop'?' — considere voltar ao indexado':''}</span>`);
+  // OMIE médio a partir do qual o indexado passa a ser mais barato que o contrato atual (inclui potência)
+  if(cfg.cur!=='coop'&&C>0){const A=1+ivaE(),ebar=cfg.cur==='edp'?sh*edpB(true)+(1-sh)*edpB(false):sh*cfg.regV+(1-sh)*cfg.regFV,tbar=sh*cfg.tarV+(1-sh)*cfg.tarFV-(cfg.tarifa==='go'?-cfg.go:0);
+    const dp=30*(potDay(cfg.cur)-potDay('coop'))*(1+ivaN())/(C*A),be=((ebar-tbar+dp)/(1+cfg.fp/100)-cfg.k)*1000;
+    $('#vsBe').innerHTML=`O indexado só fica mais barato do que a ${NOME[cfg.cur]} se o OMIE médio descer abaixo de <b>~${eur(be,0)} €/MWh</b>. `+
+      (h30?`Últimos ${nd} dias: <b>${eur((hist.days.slice(-30).reduce((a,x)=>a+(x.m||0),0)/nd),0)} €/MWh</b>. `:'')+(omAll!=null?`Dias publicados: <b>${eur(omAll,0)} €/MWh</b>.`:'')}
+  else $('#vsBe').textContent='';
 }
 function heat(){
   $('#heatT').textContent=`Hora a hora · ${day==='hoje'?'hoje':'amanhã'}`;
@@ -569,10 +604,10 @@ function finder(){
 }
 
 // parâmetros
-const F={cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sHor:'hor',sTau:'tau',sBase:'base'};
+const F={cCur:'cur',eFv:'edpFV0',eV:'edpV0',eP:'edpP0',eD:'edpDesc',cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sHor:'hor',sTau:'tau',sBase:'base'};
 $('#kKva').innerHTML=Object.keys(POT).map(k=>`<option value="${k}">${k.replace('.',',')} kVA</option>`).join('');
 function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#cNum').checked=!!cfg.numerosa;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
-for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);if(id==='sTilt'||id==='sAz')fetchSolar();render()});
+for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva'||id==='cCur')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);if(id==='sTilt'||id==='sAz')fetchSolar();render()});
 $('#cNov').addEventListener('change',e=>{cfg.novos=e.target.checked;sv('cfg2',cfg);render()});
 $('#cNum').addEventListener('change',e=>{cfg.numerosa=e.target.checked;sv('cfg2',cfg);render()});
 $('#cReset').addEventListener('click',()=>{cfg={...DEF,hrs:cfg.hrs,kw:cfg.kw,cons:cfg.cons,sv:cfg.sv,kva:cfg.kva};fetchSolar();sv('cfg2',cfg);fillCfg();render()});
@@ -597,7 +632,7 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();renderEd();wxPrep();render();fetchPrices();fetchSolar();
+fillCfg();renderEd();wxPrep();render();fetchPrices();fetchSolar();fetchHist();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
   if(Date.now()-lastSolar>30*60000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);

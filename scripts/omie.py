@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 MAD = ZoneInfo("Europe/Madrid")
+LIS = ZoneInfo("Europe/Lisbon")
 UA = {"User-Agent": "luz-agora/1.0 (uso pessoal)"}
 
 
@@ -69,6 +70,50 @@ def from_energy_charts(days):
         return {}
 
 
+def vazio(dt):
+    """Bi-horário, ciclo semanal BTN (períodos em vigor até à mudança de 2027)."""
+    m, d = dt.hour * 60 + dt.minute, dt.weekday()  # 0 = segunda
+    if d == 6:
+        return True
+    if d == 5:
+        summer = bool(dt.utcoffset() and dt.utcoffset().total_seconds())
+        r = [(0, 540), (840, 1200), (1320, 1440)] if summer else [(0, 570), (780, 1110), (1320, 1440)]
+        return any(a <= m < b for a, b in r)
+    return m < 420
+
+
+def update_history(data, path="historico.json"):
+    """Médias diárias do OMIE (€/MWh) por período, para comparar contratos ao longo do tempo."""
+    try:
+        with open(path) as f:
+            hist = {d["d"]: d for d in json.load(f)["days"]}
+    except Exception:
+        hist = {}
+    today = datetime.now(LIS).date()
+    if len([k for k in hist if k < str(today)]) < 35:  # primeira vez: recuperar ~45 dias
+        days = [today - timedelta(days=k) for k in range(46, 0, -1)]
+        need = [d for d in days if str(d) not in hist]
+        if need:
+            extra = from_omie([need[0] - timedelta(days=1)] + need)
+            data = {**extra, **data}
+    by = {}
+    for t, p in data.items():
+        dt = datetime.fromtimestamp(t, LIS)
+        by.setdefault(dt.date(), []).append((vazio(dt), p))
+    for d, rows in by.items():
+        if d >= today or len(rows) < 22:  # só dias completos e já passados
+            continue
+        v = [p for z, p in rows if z]
+        f = [p for z, p in rows if not z]
+        hist[str(d)] = {"d": str(d), "m": round(sum(p for _, p in rows) / len(rows), 2),
+                        "v": round(sum(v) / len(v), 2) if v else None, "nv": len(v),
+                        "f": round(sum(f) / len(f), 2) if f else None, "nf": len(f)}
+    days = sorted(hist.values(), key=lambda x: x["d"])[-400:]
+    with open(path, "w") as f:
+        json.dump({"updated": int(time.time()), "days": days}, f, separators=(",", ":"))
+    print("Histórico:", len(days), "dias")
+
+
 def main(path="precos.json"):
     today = datetime.now(MAD).date()
     days = [today + timedelta(days=k) for k in (-1, 0, 1)]
@@ -78,6 +123,10 @@ def main(path="precos.json"):
     if not data:
         print("Sem dados; mantém o ficheiro anterior.")
         return 0
+    try:
+        update_history(dict(data))
+    except Exception as e:
+        print("Histórico falhou:", e)
     ts = sorted(data)
     new = {"source": source, "unix_seconds": ts, "price": [data[t] for t in ts]}
     try:
