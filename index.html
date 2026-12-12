@@ -74,18 +74,36 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fig{position:relative;height:300px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 #tip{min-height:24px;font-size:15px;margin:6px 0 2px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
-.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 18px;margin:12px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.35}
+.lg li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center}
+.lg svg{width:38px;height:16px;overflow:visible}
+.howto{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--card);font-size:15px}
+.ctitle{font-weight:800;font-size:17px;margin:2px 0 4px}
 </style>
 <div class="wrap">
   <div class="chartBox">
     <div class="tabs"><button type="button" id="tHoje" aria-pressed="true">Hoje</button><button type="button" id="tAmanha" aria-pressed="false" disabled>Amanhã</button><span class="mute" id="dayStats" style="align-self:center"></span></div>
-    <div id="tip"></div>
-    <div class="fig"><svg id="chart" role="img" aria-label="Preço final por quarto de hora"></svg></div>
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px"><b>Produção solar prevista</b><span class="mute" id="sunStats"></span></div>
-    <div class="fig" style="height:130px"><svg id="sunChart" role="img" aria-label="Produção solar prevista"></svg></div>
-    <div id="sunCheck" style="margin-top:10px;font-size:15px;line-height:1.45"></div>
-    <div class="legend"><span><i style="background:var(--em)"></i>indexado barato</span><span><i style="background:#f0aa00"></i>médio</span><span><i style="background:var(--hi)"></i>caro</span><span><i style="background:none;border-top:3px dashed currentColor;height:0;border-radius:0"></i>EDP (o seu)</span><span><i style="background:var(--em);opacity:.35"></i>faixa: vazio</span><span><i style="background:var(--pk)"></i>faixa: fora de vazio</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>regulado</span><span><i style="background:#f0aa00"></i>sol (kW)</span><span><i style="background:none;border-top:2px dotted currentColor;height:0;border-radius:0"></i>consumo base</span></div>
+    <div class="ctitle">Preço do kWh a cada 15 minutos <span class="mute" style="font-weight:400">(€/kWh, com IVA)</span></div>
+    <div id="tip" class="mute"></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Preço do kWh por quarto de hora: indexado, EDP e regulado"></svg></div>
+    <ul class="lg">
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><defs><linearGradient id="lgG"><stop offset="0" stop-color="#00a86b"/><stop offset=".5" stop-color="#f0aa00"/><stop offset="1" stop-color="#e0245e"/></linearGradient></defs><rect x="2" y="9" width="6" height="7" fill="#00a86b"/><rect x="11" y="5" width="6" height="11" fill="#9aa800"/><rect x="20" y="2" width="6" height="14" fill="#f0aa00"/><rect x="29" y="0" width="6" height="16" fill="#e0245e"/></svg><span><b>Barras:</b> o que pagaria no <b>indexado</b> (Coopérnico). Verde = mais barato do dia, vermelho = mais caro.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="3" stroke-dasharray="8 4"/></svg><span><b>Linha tracejada:</b> o que <b>paga na EDP</b> (preço fixo: um valor em vazio, outro fora de vazio).</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="2" stroke-dasharray="2 4"/></svg><span><b>Linha pontilhada:</b> o que pagaria no <b>regulado</b>.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="5" width="18" height="7" fill="#00a86b" opacity=".35"/><rect x="20" y="5" width="18" height="7" fill="var(--pk)"/></svg><span><b>Faixa de baixo:</b> verde = <b>vazio</b> (mais barato), escuro/rosa = <b>fora de vazio</b>.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M19 0V16" stroke="currentColor" stroke-width="2"/></svg><span><b>Linha vertical:</b> agora. As barras esbatidas já passaram.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><circle cx="19" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="8" r="2" fill="currentColor"/></svg><span>Toque ou arraste no gráfico para ver os valores de cada quarto de hora.</span></li>
+    </ul>
+    <div class="howto" id="howto"></div>
+    <div class="ctitle" style="margin-top:22px">Sol previsto nos painéis <span class="mute" style="font-weight:400">(kW)</span></div>
+    <div class="mute" id="sunStats"></div>
+    <div class="fig" style="height:140px"><svg id="sunChart" role="img" aria-label="Produção solar prevista e excedente"></svg></div>
+    <ul class="lg">
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="2" width="38" height="12" rx="2" fill="#f0aa00"/></svg><span><b>Sol a sobrar:</b> energia grátis que se perde se não ligar nada. É a altura de ligar aparelhos.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="2" width="38" height="12" rx="2" fill="#f0aa00" opacity=".3"/></svg><span><b>Sol já gasto</b> pelo consumo de fundo da casa.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/></svg><span><b>Consumo de fundo</b> (frigoríficos, routers, TV…): <span id="baseLbl"></span> kW.</span></li>
+    </ul>
+    <div id="sunCheck" style="margin-top:12px;font-size:15px;line-height:1.45"></div>
   </div>
 </div>
 
@@ -413,10 +431,14 @@ function render(){
   // gráfico + hora a hora
   series=all.filter(s=>s.l.date===(day==='hoje'?dHoje:dAm));
   if(series.length){const fs=series.map(s=>s.f),mn=Math.min(...fs),mx=Math.max(...fs),av=series.reduce((a,s)=>a+s.f*s.d,0)/series.reduce((a,s)=>a+s.d,0);
-    $('#dayStats').textContent=`${NOME[cfg.cur]} (o que paga): mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
+    $('#dayStats').textContent=`${NOME[cfg.cur]} (o que paga): mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`;
+    const qd=day==='hoje'?'Hoje':'Amanhã',ab=series.filter(s=>s.idx>s.edp).length/series.length*100,ra=series.reduce((a,s)=>a+s.idx/s.edp,0)/series.length;
+    const vz=series.filter(s=>s.v).length*0.25;
+    $('#howto').innerHTML=`<b>Em resumo:</b> ${qd}, ${ab>=99?'o indexado esteve <b>sempre mais caro</b> do que a EDP':ab<=1?'o indexado esteve <b>sempre mais barato</b> do que a EDP':`o indexado foi mais caro do que a EDP em <b>${eur(ab,0)} %</b> do dia`} (em média ${ra>=1.95?'cerca de '+eur(ra,1).replace(',0','')+' vezes o preço da EDP':ra>=1?eur((ra-1)*100,0)+' % mais caro':eur((1-ra)*100,0)+' % mais barato'}). `+
+      `No seu contrato só conta ser vazio ou não: ${eur(vz,1).replace(',0','')} h de vazio ${day==='hoje'?'hoje':'amanhã'}${series[0].l.dow===0?' (domingo é todo vazio)':''}. Com sol a sobrar, a energia é grátis em qualquer período.`}else{$('#dayStats').textContent='';$('#howto').textContent=''}
   {const dd=day==='hoje'?dHoje:dAm,ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd);
    const kwh=ts.reduce((a,t)=>a+pv1(t)*0.25,0),pk=Math.max(0,...ts.map(pv1));
-   $('#sunStats').textContent=ts.length?`~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';
+   $('#sunStats').textContent=ts.length?`${day==='hoje'?'Hoje':'Amanhã'}: ~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';$('#baseLbl').textContent=eur(cfg.base,2);
    const L=[],ds=dayScale[dd],f=((ipma&&ipma.forecast)||[]).find(x=>x.date===dd);
    if(f)L.push(`<b>IPMA (Lisboa):</b> ${esc(f.desc)} · chuva ${eur(f.rain,0)} %`);
    if(solarDaily&&solarDaily.time){const i=solarDaily.time.findIndex(t=>lp(t*1000).date===dd);
@@ -469,8 +491,9 @@ function drawSun(){const W=sunSvg.clientWidth,H=sunSvg.clientHeight;if(!W)return
   const L=W<520?34:46,R=8,T=8,B=22,vals=ts.map(pv1),mx=Math.max(1,...vals,cfg.base)*1.1;
   const x=mm=>L+(W-L-R)*mm/1440,y=v=>T+(H-T-B)*(1-v/mx);
   let g='';for(let v=0;v<=mx;v+=(mx>2.5?1:0.5))g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${eur(v,1)}</text>`;
-  let d=`M${x(0)},${y(0)}`;ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m;d+=`L${x(m0)},${y(vals[i])}L${x(m0+15)},${y(vals[i])}`});d+=`L${x(1440)},${y(0)}Z`;
-  g+=`<path d="${d}" fill="#f0aa00" opacity=".85"/>`;
+  const area=(top,bot)=>{let a='',b='';ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m;a+=`${a?'L':'M'}${x(m0)},${y(top(vals[i]))}L${x(m0+15)},${y(top(vals[i]))}`;b=`L${x(m0+15)},${y(bot(vals[i]))}L${x(m0)},${y(bot(vals[i]))}`+b});return a+b+'Z'};
+  g+=`<path d="${area(v=>Math.min(v,cfg.base),()=>0)}" fill="#f0aa00" opacity=".3"/>`;
+  g+=`<path d="${area(v=>Math.max(v,cfg.base),()=>cfg.base)}" fill="#f0aa00"/>`;
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(cfg.base)}" y2="${y(cfg.base)}" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/>`;
   for(let h=0;h<=24;h+=(W<520?6:3))g+=`<text x="${x(h*60)}" y="${H-6}" text-anchor="${h===0?'start':h===24?'end':'middle'}" font-size="12" fill="currentColor" opacity=".7">${h}h</text>`;
   if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-width="2"/>`}
