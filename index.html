@@ -413,7 +413,7 @@ function render(){
   // gráfico + hora a hora
   series=all.filter(s=>s.l.date===(day==='hoje'?dHoje:dAm));
   if(series.length){const fs=series.map(s=>s.f),mn=Math.min(...fs),mx=Math.max(...fs),av=series.reduce((a,s)=>a+s.f*s.d,0)/series.reduce((a,s)=>a+s.d,0);
-    $('#dayStats').textContent=`mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
+    $('#dayStats').textContent=`${NOME[cfg.cur]} (o que paga): mín ${eur(mn)} · média ${eur(av)} · máx ${eur(mx)} €/kWh`}else $('#dayStats').textContent='';
   {const dd=day==='hoje'?dHoje:dAm,ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd);
    const kwh=ts.reduce((a,t)=>a+pv1(t)*0.25,0),pk=Math.max(0,...ts.map(pv1));
    $('#sunStats').textContent=ts.length?`~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';
@@ -448,7 +448,7 @@ function draw(){
     g+=`<rect x="${x(m0)}" y="${H-B+4}" width="${w+0.5}" height="${band}" fill="${s.v?'var(--em)':'var(--pk)'}" opacity="${s.v?.35:1}"/>`}
   const line=(k,dash,wd,lab,dy)=>{let d='';for(const s of series){const m0=s.l.h*60+s.l.m;d+=`${d?'L':'M'}${x(m0)},${y(s[k])}H${x(m0+s.d/60)}`}
     g+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="${wd}" stroke-dasharray="${dash}"/>`;
-    const last=series[series.length-1];g+=`<text x="${W-R}" y="${y(last[k])+dy}" text-anchor="end" font-size="12" font-weight="600" fill="currentColor">${lab}</text>`};
+};
   line('r','2 4',2,'regulado',14);line('edp','8 4',3,'EDP',-6);
   if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B+band+4}" stroke="currentColor" stroke-width="2"/><text x="${Math.min(xm+4,W-40)}" y="${T+12}" font-size="12" font-weight="600" fill="currentColor">agora</text>`}
   g+=`<line id="cur" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-dasharray="3 3" opacity="0"/>`;
