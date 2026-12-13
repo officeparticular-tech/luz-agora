@@ -17,6 +17,9 @@ KWP, LOSS, INV = 3.24, 0.14, 3.0
 # kWh por mês, lidos do gráfico SolaX de 2026 (jan–nov)
 REAL = {1: 95, 2: 175, 3: 418, 4: 425, 5: 535, 6: 560,
         7: 565, 8: 485, 9: 415, 10: 290, 11: 130}
+# dias com curva conhecida (dezembro 2026, céu quase limpo): sombra opaca entre ~150° e ~202° de azimute
+DIAS = {"2026-12-12": 2.80, "2026-12-13": 2.40}
+A1, A2 = 150, 202
 # novembro 2026, kWh por dia (gráfico SolaX; soma 129,4)
 NOV = [7.3, 7.3, 6.9, 7.1, 6.0, 3.2, 4.6, 2.1, 4.1, 1.7, 0.3, 4.5, 9.2, 4.7, 4.0,
        2.5, 4.2, 2.1, 4.0, 7.4, 0.2, 3.6, 7.8, 3.9, 3.4, 3.1, 3.9, 3.7, 3.3, 3.3]
@@ -49,13 +52,20 @@ def cos_inc(el, az):
     return math.cos(zen) * math.cos(b) + math.sin(zen) * math.sin(b) * math.cos(gs)
 
 
-def power(gti, dni, ta, el, az, horizon, tau=0.0):
-    """tau: fração do sol direto que passa pelas árvores quando há sombra."""
+def power(gti, dni, ta, el, az, horizon, tau=0.0, ha=None, taua=0.0):
+    """Sombra em duas zonas: A (obstáculo opaco entre A1 e A2 de azimute, até ha graus)
+    e B (resto do lado sul, até horizon graus, deixa passar tau do sol direto)."""
     if not gti or gti <= 0:
         return 0.0
-    if el < horizon and 90 <= az <= 270 and dni:
-        beam = dni * max(0.0, cos_inc(el, az))
-        gti = max(0.0, gti - beam * (1 - tau))
+    if dni and 90 <= az <= 270:
+        t = 1.0
+        if ha is not None and A1 <= az <= A2 and el < ha:
+            t = taua
+        elif el < horizon:
+            t = tau
+        if t < 1:
+            beam = dni * max(0.0, cos_inc(el, az))
+            gti = max(0.0, gti - beam * (1 - t))
     tc = (ta if ta is not None else 15) + gti / 800 * 25
     p = gti / 1000 * KWP * (1 - LOSS) * (1 - 0.004 * (tc - 25))
     return max(0.0, min(p, INV))
@@ -76,32 +86,54 @@ def main(path="calib.json"):
         dt = datetime.fromtimestamp(t - 1800, timezone.utc)
         rows.append((dt.month, dt.day, g, dn, ta, el, az))
 
+    # dias recentes (previsão/análise da Open-Meteo dos últimos dias)
+    url2 = ("https://api.open-meteo.com/v1/forecast"
+            f"?latitude={LAT}&longitude={LON}&past_days=7&forecast_days=1"
+            "&hourly=global_tilted_irradiance,direct_normal_irradiance,temperature_2m"
+            f"&tilt={TILT}&azimuth={AZ}&timezone=GMT&timeformat=unixtime")
+    req = urllib.request.Request(url2, headers={"User-Agent": "luz-agora/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        h2 = json.loads(r.read())["hourly"]
+    recent = []
+    for t, g, dn, ta in zip(h2["time"], h2["global_tilted_irradiance"],
+                            h2["direct_normal_irradiance"], h2["temperature_2m"]):
+        dt = datetime.fromtimestamp(t - 1800, timezone.utc)
+        if dt.strftime("%Y-%m-%d") in DIAS:
+            el, az = sunpos(t - 1800)
+            recent.append((dt.strftime("%Y-%m-%d"), g, dn, ta, el, az))
+
     results = []
-    for H in [x * 2.5 for x in range(4, 19)]:
-        for tau in (0.0, 0.2, 0.35, 0.5, 0.65, 0.8):
-            model = {m: 0.0 for m in REAL}
-            nov = [0.0] * 30
-            for m, dd, g, dn, ta, el, az in rows:
-                if m in model:
-                    p = power(g, dn, ta, el, az, H, tau)
-                    model[m] += p
-                    if m == 11:
-                        nov[dd - 1] += p
-            logs = [math.log(REAL[m] / model[m]) for m in REAL if model[m] > 0]
-            cal = math.exp(sum(logs) / len(logs))
-            e_m = math.sqrt(sum((l - math.log(cal)) ** 2 for l in logs) / len(logs))
-            e_d = math.sqrt(sum((a - cal * b) ** 2 for a, b in zip(NOV, nov)) / 30) / (sum(NOV) / 30)
-            results.append({"horizon": H, "tau": tau, "cal": round(cal, 3),
-                            "err_month": round(e_m, 4), "err_nov_daily": round(e_d, 4),
-                            "score": round(e_m + e_d, 4),
-                            "model": {m: round(v * cal, 1) for m, v in model.items()},
-                            "nov": [round(v * cal, 1) for v in nov]})
+    for HA in (26, 30, 34, 38, 42, 48, 55):
+        for TA in (0.0, 0.1, 0.2):
+            for H in (10, 15, 20, 25, 30, 35):
+                for tau in (0.3, 0.45, 0.6, 0.75, 0.9):
+                    model = {m: 0.0 for m in REAL}
+                    nov = [0.0] * 30
+                    for m, dd, g, dn, ta, el, az in rows:
+                        if m in model:
+                            p = power(g, dn, ta, el, az, H, tau, HA, TA)
+                            model[m] += p
+                            if m == 11:
+                                nov[dd - 1] += p
+                    days = {k: 0.0 for k in DIAS}
+                    for k, g, dn, ta, el, az in recent:
+                        days[k] += power(g, dn, ta, el, az, H, tau, HA, TA)
+                    logs = [math.log(REAL[m] / model[m]) for m in REAL if model[m] > 0]
+                    cal = math.exp(sum(logs) / len(logs))
+                    e_m = math.sqrt(sum((l - math.log(cal)) ** 2 for l in logs) / len(logs))
+                    e_d = math.sqrt(sum((a - cal * b) ** 2 for a, b in zip(NOV, nov)) / 30) / (sum(NOV) / 30)
+                    e_r = math.sqrt(sum(((cal * days[k]) / DIAS[k] - 1) ** 2 for k in DIAS) / len(DIAS)) if all(days.values()) else 9
+                    results.append({"ha": HA, "taua": TA, "horizon": H, "tau": tau, "cal": round(cal, 3),
+                                    "err_month": round(e_m, 4), "err_nov_daily": round(e_d, 4), "err_dez": round(e_r, 4),
+                                    "score": round(e_m + 0.5 * e_d + e_r, 4),
+                                    "model": {m: round(v * cal, 1) for m, v in model.items()},
+                                    "dez": {k: round(v * cal, 2) for k, v in days.items()}})
     best = min(results, key=lambda r: r["score"])
-    out = {"best": best, "real": REAL, "nov_real": NOV,
-           "all": [{k: r[k] for k in ("horizon", "tau", "cal", "err_month", "err_nov_daily", "score")} for r in results]}
+    out = {"best": best, "real": REAL, "dias": DIAS, "a1": A1, "a2": A2,
+           "top": sorted(({k: r[k] for k in ("ha", "taua", "horizon", "tau", "cal", "err_month", "err_nov_daily", "err_dez", "score", "dez")} for r in results), key=lambda r: r["score"])[:15]}
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
-    print("Melhor:", {k: best[k] for k in ("horizon", "tau", "cal", "err_month", "err_nov_daily")})
+    print("Melhor:", {k: best[k] for k in ("ha", "taua", "horizon", "tau", "cal", "err_month", "err_nov_daily", "err_dez", "dez")})
     return 0
 
 
