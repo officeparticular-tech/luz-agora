@@ -18,8 +18,8 @@ KWP, LOSS, INV = 3.24, 0.14, 3.0
 REAL = {1: 95, 2: 175, 3: 418, 4: 425, 5: 535, 6: 560,
         7: 565, 8: 485, 9: 415, 10: 290, 11: 130}
 # dias com curva conhecida (dezembro 2026, céu quase limpo): sombra opaca entre ~150° e ~202° de azimute
-DIAS = {"2026-12-12": 2.80, "2026-12-13": 2.40}
-A1, A2 = 150, 202
+DIAS = {"2026-12-11": 2.60, "2026-12-12": 2.80, "2026-12-13": 2.40}
+A1, A2 = 145, 202
 # novembro 2026, kWh por dia (gráfico SolaX; soma 129,4)
 NOV = [7.3, 7.3, 6.9, 7.1, 6.0, 3.2, 4.6, 2.1, 4.1, 1.7, 0.3, 4.5, 9.2, 4.7, 4.0,
        2.5, 4.2, 2.1, 4.0, 7.4, 0.2, 3.6, 7.8, 3.9, 3.4, 3.1, 3.9, 3.7, 3.3, 3.3]
@@ -103,10 +103,10 @@ def main(path="calib.json"):
             recent.append((dt.strftime("%Y-%m-%d"), g, dn, ta, el, az))
 
     results = []
-    for HA in (26, 30, 34, 38, 42, 48, 55):
+    for HA in (28, 30, 32, 34, 38):
         for TA in (0.0, 0.1, 0.2):
-            for H in (10, 15, 20, 25, 30, 35):
-                for tau in (0.3, 0.45, 0.6, 0.75, 0.9):
+            for H in (25, 30, 35, 40, 45):
+                for tau in (0.1, 0.2, 0.3, 0.4, 0.5):
                     model = {m: 0.0 for m in REAL}
                     nov = [0.0] * 30
                     for m, dd, g, dn, ta, el, az in rows:
