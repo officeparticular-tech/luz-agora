@@ -270,19 +270,19 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.3,v:6,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.3,v:7,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
 const APPS=[
   {name:'Carro elétrico (16 A)',kw:3.7,h:3,from:'19:00',to:'08:00',split:false,on:true,usual:'00:00'},
   {name:'Motor da piscina (1 CV)',kw:0.9,h:2,from:'09:00',to:'19:00',split:false,on:true,usual:'14:00'},
   {name:'Desumidificadores (2)',kw:0.5,h:6,from:'00:00',to:'24:00',split:true,on:true,usual:''},
   {name:'Máquina de lavar loiça',kw:0.8,h:2,from:'00:00',to:'24:00',split:false,on:true,usual:''},
   {name:'Máquina de lavar roupa',kw:0.5,h:2,from:'00:00',to:'24:00',split:false,on:true,usual:''},
-  {name:'Máquina de secar roupa',kw:1.2,h:1.5,from:'00:00',to:'24:00',split:false,on:true,usual:''}];
+  {name:'Máquina de secar roupa',kw:1.2,h:1.5,from:'00:00',to:'24:00',split:false,on:true,usual:'',after:'Máquina de lavar roupa'}];
 // potência €/dia sem IVA: [Coopérnico jul. 2026, regulado out. 2026]
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(cfg.v<7){for(const a of cfg.apps||[])if(/secar/i.test(a.name)&&a.after===undefined)a.after='Máquina de lavar roupa';cfg.v=7}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
@@ -553,29 +553,44 @@ function heat(){
 const tmin=x=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(x||'').trim());return m?Math.min(1440,+m[1]*60+ +m[2]):null};
 function inWin(a,l){const f=tmin(a.from)??0,t=tmin(a.to)??1440,m=l.h*60+l.m;return f<=t?(m>=f&&m<t):(m>=f||m<t)}
 function plan(all,from){
-  const n=from||Date.now()/1000,fut=all.filter(s=>s.t+s.d>n),sur={};for(const s of fut)sur[s.t]=Math.max(0,s.pv-cfg.base);
-  const apps=cfg.apps.map((a,i)=>({...a,i})).filter(a=>a.on&&a.kw>0&&a.h>0).sort((a,b)=>(a.split-b.split)||(b.kw*b.h-a.kw*a.h)); // primeiro os de bloco fixo, depois os que se dividem
-  const out=[];
-  for(const a of apps){
-    // ocorrências da janela: blocos seguidos de quartos de hora dentro da janela
+  const n=from||Date.now()/1000,fut=all.filter(s=>s.t+s.d>n),sur={},load={},lim=cfg.kva*0.9-cfg.base;for(const s of fut)sur[s.t]=Math.max(0,s.pv-cfg.base);
+  const act=cfg.apps.map((a,i)=>({...a,i})).filter(a=>a.on&&a.kw>0&&a.h>0);
+  // cadeias: um aparelho e o que tem de vir logo a seguir (ex.: lavar roupa → secar)
+  const nextOf=a=>act.find(b=>b.after===a.name&&!b.split&&!a.split);
+  const isDep=a=>!a.split&&act.some(b=>b.name===a.after&&!b.split);
+  const groups=act.filter(a=>!isDep(a)).map(a=>{const g=[a];let b=nextOf(a);while(b&&!g.includes(b)){g.push(b);b=nextOf(b)}return g});
+  for(const a of act)if(!groups.some(g=>g.includes(a)))groups.push([a]);
+  groups.sort((x,y)=>(x[0].split-y[0].split)||(y.reduce((t,a)=>t+a.kw*a.h,0)-x.reduce((t,a)=>t+a.kw*a.h,0))); // blocos fixos primeiro, os que se dividem no fim
+  const out=[],ends={};
+  for(const g of groups){
+    const a=g[0],prof=[];for(const b of g)for(let k=0;k<Math.round(b.h*4);k++)prof.push(b);
+    const need=prof.length,ok=(s,b)=>(load[s.t]||0)+b.kw<=lim,cst=(s,b)=>Math.max(0,b.kw-sur[s.t])*s.d/3600*s.f;
+    const ovn=(tmin(a.from)??0)>(tmin(a.to)??1440),after=a.after&&ends[a.after]?ends[a.after]:0;
+    // ocorrências da janela do primeiro aparelho (blocos seguidos de quartos de hora); os seguintes podem acabar fora da janela
     const occ=[];let cur=null;
-    const ovn=(tmin(a.from)??0)>(tmin(a.to)??1440);
-    for(const s of fut){if(inWin(a,s.l)&&(!cur||(cur[cur.length-1].t+cur[cur.length-1].d===s.t&&(ovn||cur[0].l.date===s.l.date)))){(cur=cur||[]).push(s)}else{if(cur)occ.push(cur);cur=inWin(a,s.l)?[s]:null}}
+    for(const s of fut){if(s.t<after){if(cur){occ.push(cur);cur=null}continue}
+      if(inWin(a,s.l)&&(!cur||(cur[cur.length-1].t+cur[cur.length-1].d===s.t&&(ovn||cur[0].l.date===s.l.date)))){(cur=cur||[]).push(s)}else{if(cur)occ.push(cur);cur=inWin(a,s.l)?[s]:null}}
     if(cur)occ.push(cur);
-    const need=Math.round(a.h*4),cost=(s,sr)=>Math.max(0,a.kw-sr)*s.d/3600*s.f;
     let best=null;
-    for(const o of occ){if(o.length<need)continue;
-      let pick;
-      if(a.split){pick=[...o].sort((x,y)=>cost(x,sur[x.t])-cost(y,sur[y.t])).slice(0,need).sort((x,y)=>x.t-y.t)}
-      else{let b=null;for(let i=0;i+need<=o.length;i++){let c=0;for(let j=i;j<i+need;j++)c+=cost(o[j],sur[o[j].t]);if(!b||c<b.c-1e-9)b={c,i}}pick=o.slice(b.i,b.i+need)}
-      const c=pick.reduce((x,s)=>x+cost(s,sur[s.t]),0);best={pick,c,o};break}
-    if(!best){out.push({a,none:true});continue}
-    // custo no horário habitual (mesma ocorrência, com o mesmo sol disponível)
-    let usual=null;const um=tmin(a.usual);
-    if(um!=null&&a.usual){const o=best.o,i=o.findIndex(s=>s.l.h*60+s.l.m===um);
-      if(i>=0&&i+need<=o.length){let c=0;for(let j=i;j<i+need;j++)c+=cost(o[j],sur[o[j].t]);usual={c,s:o[i]}}}
-    let solar=0;for(const s of best.pick){const u=Math.min(a.kw,sur[s.t]);solar+=u*s.d/3600;sur[s.t]-=u}
-    out.push({a,pick:best.pick,c:best.c,solar,kwh:a.kw*a.h,usual})}
+    for(const o of occ){
+      if(a.split){if(o.length<need)continue;const pick=o.filter(s=>ok(s,a)).sort((x,y)=>cst(x,a)-cst(y,a)||(load[x.t]||0)-(load[y.t]||0)).slice(0,need).sort((x,y)=>x.t-y.t);
+        if(pick.length<need)continue;best={pick,c:pick.reduce((t,s)=>t+cst(s,a),0),o};break}
+      const fi=fut.indexOf(o[0]);let b=null;
+      const n0=Math.round(a.h*4); // o primeiro aparelho tem de caber todo na janela; os seguintes podem passar
+      for(let i=fi;i+n0<=fi+o.length;i++){if(i+need>fut.length)break;let c=0,bad=false;
+        for(let j=0;j<need;j++){const s=fut[i+j];if(j&&s.t!==fut[i+j-1].t+fut[i+j-1].d||!ok(s,prof[j])){bad=true;break}c+=cst(s,prof[j])+(load[s.t]||0)*1e-6}
+        if(!bad&&(!b||c<b.c-1e-9))b={c,i}}
+      if(b){best={pick:fut.slice(b.i,b.i+need),o};break}}
+    if(!best){for(const x of g)out.push({a:x,none:true});continue}
+    // repartir pelos aparelhos da cadeia
+    let k=0;
+    for(const x of (a.split?[a]:g)){const nx=a.split?need:Math.round(x.h*4),pick=best.pick.slice(k,k+nx);k+=nx;
+      let usual=null;const um=tmin(x.usual);
+      if(um!=null&&x.usual){const i=fut.findIndex(s=>s.t>=pick[0].t-86400*0.75&&s.l.date===pick[0].l.date&&s.l.h*60+s.l.m===um);
+        if(i>=0&&i+nx<=fut.length){let c=0;for(let j=i;j<i+nx;j++)c+=cst(fut[j],x);usual={c}}}
+      let solar=0,c=0;for(const s of pick){c+=cst(s,x);const u=Math.min(x.kw,sur[s.t]);solar+=u*s.d/3600;sur[s.t]-=u;load[s.t]=(load[s.t]||0)+x.kw-u}
+      ends[x.name]=pick[pick.length-1].t+pick[pick.length-1].d;
+      out.push({a:x,pick,c,solar,kwh:x.kw*x.h,usual})}}
   return out.sort((x,y)=>x.none?1:y.none?-1:x.pick[0].t-y.pick[0].t)}
 function blocks(pick){const r=[];for(const s of pick){const l=r[r.length-1];if(l&&l.e===s.t)l.e=s.t+s.d;else r.push({b:s.t,e:s.t+s.d,l:s.l})}return r}
 function renderPlan(all){
@@ -592,7 +607,7 @@ function renderPlan(all){
     let x=`${eur(r.kwh,1)} kWh · ${eur(r.c/r.kwh)} €/kWh`;
     if(r.usual){const d=r.usual.c-r.c;save+=Math.max(0,d);x+=` · no horário habitual (${esc(r.a.usual)}) custaria ${eur(r.usual.c,2)} €${d>0.005?` → poupa ${eur(d,2)} €`:' → o habitual já é o melhor'}`}
     return `<li><div><b>${esc(r.a.name)}</b>${pct>=5?`<span class="sol">sol ${eur(pct,0)} %</span>`:''}<div class="t">${when}</div></div><div class="c">${eur(r.c,2)} €</div><div class="x">${x}</div></li>`}).join('');
-  $('#planTot').textContent=`Total do plano ≈ ${eur(tot,2)} €${sol>0.05?` · ${eur(sol,1)} kWh vindos do sol`:''}${save>0.005?` · poupança face ao habitual ≈ ${eur(save,2)} €`:''}. Preços com IVA e IEC.`;
+  $('#planTot').textContent=`Total do plano ≈ ${eur(tot,2)} €${sol>0.05?` · ${eur(sol,1)} kWh vindos do sol`:''}${save>0.005?` · poupança face ao habitual ≈ ${eur(save,2)} €`:''}. Preços com IVA e IEC. O plano nunca junta aparelhos acima de 90 % da potência contratada (${String(cfg.kva).replace('.',',')} kVA).`;
 }
 function renderEd(){
   $('#apEd').innerHTML=cfg.apps.map((a,i)=>`<fieldset data-i="${i}">
@@ -602,6 +617,7 @@ function renderEd(){
     <div><label for="af${i}">Janela de</label><input id="af${i}" data-k="from" type="time" value="${esc(a.from==='24:00'?'23:59':a.from)}"></div>
     <div><label for="at${i}">até</label><input id="at${i}" data-k="to" value="${esc(a.to)}" inputmode="numeric" placeholder="hh:mm"></div>
     <div><label for="au${i}">Hora habitual</label><input id="au${i}" data-k="usual" value="${esc(a.usual)}" inputmode="numeric" placeholder="hh:mm"></div>
+    <div class="wide"><label for="aa${i}">Só depois de</label><select id="aa${i}" data-k="after"><option value="">—</option>${cfg.apps.filter(b=>b!==a).map(b=>`<option ${b.name===a.after?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>
     <label class="chk"><input type="checkbox" data-k="split" ${a.split?'checked':''}> Dividir</label>
     <label class="chk"><input type="checkbox" data-k="on" ${a.on?'checked':''}> Incluir</label>
     <div><button type="button" data-del="${i}">Remover</button></div></fieldset>`).join('')}
