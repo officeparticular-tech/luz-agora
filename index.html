@@ -101,7 +101,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <ul class="lg">
       <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="2" width="38" height="12" rx="2" fill="#f0aa00"/></svg><span><b>Sol a sobrar:</b> energia grátis que se perde se não ligar nada. É a altura de ligar aparelhos.</span></li>
       <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="2" width="38" height="12" rx="2" fill="#f0aa00" opacity=".3"/></svg><span><b>Sol já gasto</b> pelo consumo de fundo da casa.</span></li>
-      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/></svg><span><b>Consumo de fundo</b> (frigoríficos, routers, TV…): <span id="baseLbl"></span> kW.</span></li>
+      <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/></svg><span><b>Consumo de fundo</b> (frigoríficos, routers, TV…): <span id="baseLbl"></span>.</span></li>
     </ul>
     <div id="sunCheck" style="margin-top:12px;font-size:15px;line-height:1.45"></div>
   </div>
@@ -125,6 +125,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <p class="mute" id="planSub" style="margin:-4px 0 12px">Melhor hora para cada aparelho, contando com o sol que sobra e o preço de cada quarto de hora.</p>
     <ol id="planList"></ol>
     <p class="mute" id="planTot" style="margin:12px 0 0"></p>
+  </section>
+  <section class="plan" id="acBox">
+    <h2>Ar condicionado (aquecimento)</h2>
+    <p class="mute" style="margin:-4px 0 12px">Consumo estimado com a temperatura exterior prevista para cada quarto de hora. Entra no consumo de fundo da casa, por isso também conta no sol a sobrar.</p>
+    <ol id="acList"></ol>
+    <div class="ed" id="acEd" style="margin-top:12px"></div>
   </section>
   <details id="apBox">
     <summary>Editar aparelhos</summary>
@@ -279,7 +285,7 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.2,v:9,limPot:false,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.2,v:10,acs:[{name:'AC quarto, porta aberta (12 000 BTU)',btu:12000,area:'andar',set:18,vz:true,on:true,anos:18},{name:'AC 16 000 BTU',btu:16000,area:'andar',set:18,vz:true,on:false,anos:18}],limPot:false,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
 const APPS=[
   {name:'Carro elétrico (16 A)',kw:3.7,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}},
   {name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'},
@@ -292,7 +298,7 @@ const APPS=[
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(cfg.v<7){for(const a of cfg.apps||[])if(/secar/i.test(a.name)&&a.after===undefined)a.after='Máquina de lavar roupa';cfg.v=7}if(cfg.v<8){cfg.limPot=false;cfg.v=8}if(cfg.v<9){cfg.base=0.2;const car=(cfg.apps||[]).find(a=>/carro/i.test(a.name));if(car)Object.assign(car,{from:'00:00',to:'07:00',usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}});if(!(cfg.apps||[]).some(a=>/águas quentes/i.test(a.name)))cfg.apps.splice(1,0,{name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'});cfg.v=9}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(cfg.v<7){for(const a of cfg.apps||[])if(/secar/i.test(a.name)&&a.after===undefined)a.after='Máquina de lavar roupa';cfg.v=7}if(cfg.v<8){cfg.limPot=false;cfg.v=8}if(cfg.v<9){cfg.base=0.2;const car=(cfg.apps||[]).find(a=>/carro/i.test(a.name));if(car)Object.assign(car,{from:'00:00',to:'07:00',usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}});if(!(cfg.apps||[]).some(a=>/águas quentes/i.test(a.name)))cfg.apps.splice(1,0,{name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'});cfg.v=9}if(cfg.v<10){if(!Array.isArray(cfg.acs))cfg.acs=JSON.parse(JSON.stringify(DEF.acs));cfg.v=10}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
@@ -359,11 +365,18 @@ function pv1(t){const x=solarRaw[t];if(!x||!(x.g>0))return 0;let g=x.g;
   const p=g/1000*cfg.kwp*(1-cfg.loss/100)*(1-0.004*(tc-25))*cfg.cal;return Math.max(0,Math.min(p,cfg.inv))}
 function pv(t,d){let s=0,n=0;for(let u=t;u<t+d;u+=900){s+=pv1(u);n++}return n?s/n:0}
 const hasSun=t=>solarRaw[t]!==undefined;
+// ar condicionado em aquecimento: perdas da zona (kW/°C) × (alvo − temperatura exterior) ÷ rendimento (COP)
+const UA={quarto:0.035,sala:0.06,andar:0.10,casa:0.18},UAL={quarto:'só o quarto',sala:'sala grande',andar:'andar (porta aberta)',casa:'casa toda'};
+function acKW(a,t,l){const x=solarRaw[t],ta=x&&x.ta!=null?x.ta:10,set=(+a.set||18)+(a.vz&&l.h<7&&vazio(l)?1:0); // +1 °C só no vazio da noite (pré-aquecer barato)
+  const cap=(+a.btu||12000)/3412*1.1,load=Math.min(cap,(UA[a.area]||0.1)*(set-ta));if(load<=0)return 0.008;
+  const cop=Math.max(1.6,Math.min(3.2,2+0.05*ta))+((+a.anos||18)<=10?0.6:0),cyc=load<0.3*cap?1.15:1;return load/cop*cyc+0.008}
+const acOn=()=>(cfg.acs||[]).filter(a=>a.on);
+const baseAt=(t,l)=>cfg.base+acOn().reduce((x,a)=>x+acKW(a,t,l),0);
 function slots(){const ts=Object.keys(data).map(Number).sort((a,b)=>a-b);
-  const out=ts.map(t=>{const l=lp(t*1000),x=price(data[t].p,l),d=data[t].d;return {t,d,p:data[t].p,l,...x,pv:pv(t,d),sun:hasSun(t)}});
+  const out=ts.map(t=>{const l=lp(t*1000),x=price(data[t].p,l),d=data[t].d;const pvv=pv(t,d),bs=baseAt(t,l);return {t,d,p:data[t].p,l,...x,pv:pvv,base:bs,sur:Math.max(0,pvv-bs),sun:hasSun(t)}});
   // contrato fixo: o preço é conhecido mesmo sem OMIE, por isso completa-se até ao fim de amanhã (o dia OMIE acaba às 23h em Portugal)
   if(cfg.cur!=='coop'&&out.length){const dA=dateOf(1);let t=out[out.length-1].t+out[out.length-1].d;
-    for(let k=0;k<200;k++,t+=900){const l=lp(t*1000);if(l.date>dA)break;const x=price(null,l);out.push({t,d:900,p:null,l,...x,pv:pv(t,900),sun:hasSun(t),est:true})}}
+    for(let k=0;k<200;k++,t+=900){const l=lp(t*1000);if(l.date>dA)break;const x=price(null,l),pvv=pv(t,900),bs=baseAt(t,l);out.push({t,d:900,p:null,l,...x,pv:pvv,base:bs,sur:Math.max(0,pvv-bs),sun:hasSun(t),est:true})}}
   return out}
 async function fetchSolar(){
   let j=null,from='';
@@ -436,8 +449,8 @@ function render(){
     $('#nowLbl').textContent=all.length?'Sem preço para este momento':'Sem preços carregados';
     $('#nowPrice').textContent='—';$('#nowPer').textContent='—';$('#nowOmie').textContent='';$('#nowCmp').textContent='';$('#nowReg').textContent='';
   }
-  {const nowSun=pv(Math.floor(n/900)*900,900),tod=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dHoje).reduce((a,t)=>a+pv1(t)*0.25,0);
-   $('#nowSun').textContent=Object.keys(solarRaw).length?`Sol agora ~${eur(nowSun,1)} kW · hoje ~${eur(tod,1)} kWh previstos${nowc&&nowc.r&&nowc.r>=.85?' (sol confirmado pelo IPMA)':''}${nowSun>cfg.base+0.1?` · sobra ~${eur(nowSun-cfg.base,1)} kW para usar`:''}`:'';}
+  {const t15=Math.floor(n/900)*900,nowSun=pv(t15,900),bNow=baseAt(t15,lp(t15*1000)),tod=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dHoje).reduce((a,t)=>a+pv1(t)*0.25,0);
+   $('#nowSun').textContent=Object.keys(solarRaw).length?`Sol agora ~${eur(nowSun,1)} kW · hoje ~${eur(tod,1)} kWh previstos${nowc&&nowc.r&&nowc.r>=.85?' (sol confirmado pelo IPMA)':''}${nowSun>bNow+0.1?` · sobra ~${eur(nowSun-bNow,1)} kW para usar`:''}`:'';}
   const b1=bestWindow(all,1,n);
   if(b1){const sl=b1.s.l,dd=sl.date===dHoje?'hoje':(sl.date===dAm?'amanhã':WPT[sl.dow]);
     const isNow=cur&&b1.s.t===cur.t;
@@ -459,7 +472,7 @@ function render(){
       `No seu contrato só conta ser vazio ou não: ${eur(vz,1).replace(',0','')} h de vazio ${day==='hoje'?'hoje':'amanhã'}${series[0].l.dow===0?' (domingo é todo vazio)':''}. Com sol a sobrar, a energia é grátis em qualquer período.`}else{$('#dayStats').textContent='';$('#howto').textContent=''}
   {const dd=day==='hoje'?dHoje:dAm,ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd);
    const kwh=ts.reduce((a,t)=>a+pv1(t)*0.25,0),pk=Math.max(0,...ts.map(pv1));
-   $('#sunStats').textContent=ts.length?`${day==='hoje'?'Hoje':'Amanhã'}: ~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';$('#baseLbl').textContent=eur(cfg.base,2);
+   $('#sunStats').textContent=ts.length?`${day==='hoje'?'Hoje':'Amanhã'}: ~${eur(kwh,1)} kWh no dia · pico ~${eur(pk,1)} kW`:'sem previsão solar';{const on=acOn();$('#baseLbl').textContent=on.length?`${eur(cfg.base,2)} kW + ar condicionado (${on.length})`:`${eur(cfg.base,2)} kW`}
    const L=[],ds=dayScale[dd],f=((ipma&&ipma.forecast)||[]).find(x=>x.date===dd);
    if(f)L.push(`<b>IPMA (Lisboa):</b> ${esc(f.desc)} · chuva ${eur(f.rain,0)} %`);
    if(solarDaily&&solarDaily.time){const i=solarDaily.time.findIndex(t=>lp(t*1000).date===dd);
@@ -469,7 +482,7 @@ function render(){
      L.push(`<b>Medido na hora até às ${hm(lp(nowc.te*1000))}</b> em ${esc(ipma.obs.name)} (${eur(ipma.obs.km,0)} km): ${eur(nowc.w,0)} W/m²`+(pc!=null?` para ${eur(nowc.om,0)} previstos → ${pc>=85?'sol confirmado':pc>=50?'menos sol do que o previsto':'pouco sol, nublado'} (${eur(pc,0)} %). As próximas horas foram ajustadas.`:' (sol baixo, sem comparação).'))}
    else if(day==='hoje'&&ipma&&ipma.obs)L.push('<span class="mute">Ainda sem medição recente da estação IPMA.</span>');
    $('#sunCheck').innerHTML=L.map(x=>`<div>${x}</div>`).join('')}
-  draw();drawSun();heat();finder();versus(all);renderPlan(all);
+  draw();drawSun();heat();finder();versus(all);renderPlan(all);renderAC(all);
 }
 
 const svg=$('#chart');
@@ -510,13 +523,13 @@ const sunSvg=$('#sunChart');
 function drawSun(){const W=sunSvg.clientWidth,H=sunSvg.clientHeight;if(!W)return;
   const dd=day==='hoje'?dateOf(0):dateOf(1),ts=Object.keys(solarRaw).map(Number).filter(t=>lp(t*1000).date===dd).sort((a,b)=>a-b);
   if(!ts.length){sunSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Sem previsão solar</text>`;return}
-  const L=W<520?34:46,R=8,T=8,B=22,vals=ts.map(pv1),mx=Math.max(1,...vals,cfg.base)*1.1;
+  const L=W<520?34:46,R=8,T=8,B=22,vals=ts.map(pv1),bas=ts.map(t=>baseAt(t,lp(t*1000))),mx=Math.max(1,...vals,...bas)*1.1;
   const x=mm=>L+(W-L-R)*mm/1440,y=v=>T+(H-T-B)*(1-v/mx);
   let g='';for(let v=0;v<=mx;v+=(mx>2.5?1:0.5))g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${eur(v,1)}</text>`;
-  const area=(top,bot)=>{let a='',b='';ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m;a+=`${a?'L':'M'}${x(m0)},${y(top(vals[i]))}L${x(m0+15)},${y(top(vals[i]))}`;b=`L${x(m0+15)},${y(bot(vals[i]))}L${x(m0)},${y(bot(vals[i]))}`+b});return a+b+'Z'};
-  g+=`<path d="${area(v=>Math.min(v,cfg.base),()=>0)}" fill="#f0aa00" opacity=".3"/>`;
-  g+=`<path d="${area(v=>Math.max(v,cfg.base),()=>cfg.base)}" fill="#f0aa00"/>`;
-  g+=`<line x1="${L}" x2="${W-R}" y1="${y(cfg.base)}" y2="${y(cfg.base)}" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/>`;
+  const area=(top,bot)=>{let a='',b='';ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m,v=vals[i],bb=bas[i];a+=`${a?'L':'M'}${x(m0)},${y(top(v,bb))}L${x(m0+15)},${y(top(v,bb))}`;b=`L${x(m0+15)},${y(bot(v,bb))}L${x(m0)},${y(bot(v,bb))}`+b});return a+b+'Z'};
+  g+=`<path d="${area((v,bb)=>Math.min(v,bb),()=>0)}" fill="#f0aa00" opacity=".3"/>`;
+  g+=`<path d="${area((v,bb)=>Math.max(v,bb),(v,bb)=>bb)}" fill="#f0aa00"/>`;
+  {let d='';ts.forEach((t,i)=>{const l=lp(t*1000),m0=l.h*60+l.m;d+=`${d?'L':'M'}${x(m0)},${y(bas[i])}H${x(m0+15)}`});g+=`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/>`}
   for(let h=0;h<=24;h+=(W<520?6:3))g+=`<text x="${x(h*60)}" y="${H-6}" text-anchor="${h===0?'start':h===24?'end':'middle'}" font-size="12" fill="currentColor" opacity=".7">${h}h</text>`;
   if(day==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-width="2"/>`}
   sunSvg.innerHTML=g}
@@ -559,7 +572,7 @@ function versus(all){
 function heat(){
   $('#heatT').textContent=`Hora a hora · ${day==='hoje'?'hoje':'amanhã'}`;
   if(!series.length){$('#heat').innerHTML='<p class="mute">Sem dados.</p>';$('#heatKey').textContent='';return}
-  const hrs=[];for(const s of series){const h=s.l.h;(hrs[h]=hrs[h]||{f:0,d:0,pv:0,nv:0});hrs[h].f+=s.f*s.d;hrs[h].d+=s.d;hrs[h].pv+=Math.max(0,s.pv-cfg.base)*s.d;if(s.v)hrs[h].nv+=s.d}
+  const hrs=[];for(const s of series){const h=s.l.h;(hrs[h]=hrs[h]||{f:0,d:0,pv:0,nv:0});hrs[h].f+=s.f*s.d;hrs[h].d+=s.d;hrs[h].pv+=s.sur*s.d;if(s.v)hrs[h].nv+=s.d}
   const now=lp(Date.now()),isToday=day==='hoje',fixo=cfg.cur!=='coop';
   const av=hrs.map(h=>h&&h.f/h.d).filter(v=>v!=null),mn=Math.min(...av),mx=Math.max(...av);
   $('#heat').innerHTML=hrs.map((h,i)=>{if(!h)return '';const f=h.f/h.d,vz=h.nv/h.d,sur=h.pv/h.d;
@@ -577,7 +590,7 @@ function heat(){
 const tmin=x=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(x||'').trim());return m?Math.min(1440,+m[1]*60+ +m[2]):null};
 function inWin(a,l){const f=tmin(a.from)??0,t=tmin(a.to)??1440,m=l.h*60+l.m;return f<=t?(m>=f&&m<t):(m>=f||m<t)}
 function plan(all,from){
-  const n=from||Date.now()/1000,fut=all.filter(s=>s.t+s.d>n),sur={},load={},lim=cfg.kva*0.9-cfg.base;for(const s of fut)sur[s.t]=Math.max(0,s.pv-cfg.base);
+  const n=from||Date.now()/1000,fut=all.filter(s=>s.t+s.d>n),sur={},load={},lim=cfg.kva*0.9-cfg.base;for(const s of fut)sur[s.t]=s.sur;
   const act=cfg.apps.map((a,i)=>({...a,i})).filter(a=>a.on&&a.kw>0&&a.h>0);
   // cadeias: um aparelho e o que tem de vir logo a seguir (ex.: lavar roupa → secar)
   const nextOf=a=>act.find(b=>b.after===a.name&&!b.split&&!a.split);
@@ -624,10 +637,28 @@ function altCheck(all,r){const a=r.a,w=a.alt,f=tmin(w.from),t=tmin(w.to),n=Date.
     const sl=all.filter(s=>s.l.date===d&&s.t+s.d>n&&okD(s.l.dow)&&s.l.h*60+s.l.m>=f&&s.l.h*60+s.l.m<t);if(!sl.length)continue;
     // carregar com menos amperes, para acompanhar o sol (o carro aceita de 6 a 16 A)
     for(const A of [6,8,10,13,16]){const kw=Math.min(a.kw,A*0.23);
-      let kwh=0,c=0,sol=0;for(const s of sl){const sur=Math.max(0,s.pv-cfg.base),u=Math.min(kw,sur);kwh+=kw*s.d/3600;sol+=u*s.d/3600;c+=(kw-u)*s.d/3600*s.f}
+      let kwh=0,c=0,sol=0;for(const s of sl){const sur=s.sur,u=Math.min(kw,sur);kwh+=kw*s.d/3600;sol+=u*s.d/3600;c+=(kw-u)*s.d/3600*s.f}
       const save=kwh*(r.c/r.kwh)-c;           // a mesma energia ao preço da hora sugerida
       if(save>0.1&&(!best||save>best.save))best={kwh,pct:sol/kwh*100,save,A,kw,dl:d===dateOf(0)?' hoje':d===dateOf(1)?' amanhã':''}}}
   return best}
+function renderAC(all){
+  const dd=day==='hoje'?dateOf(0):dateOf(1),ser=all.filter(s=>s.l.date===dd);
+  $('#acList').innerHTML=(cfg.acs||[]).map(a=>{if(!a.on)return `<li><div><b>${esc(a.name)}</b><div class="x">Desligado (não entra nas contas).</div></div></li>`;
+    let kwh=0,c=0,mx=0,tmin=99;for(const s of ser){const k=acKW(a,s.t,s.l),cov=s.base>0?Math.min(1,s.pv/s.base):0;kwh+=k*s.d/3600;c+=k*(1-cov)*s.d/3600*s.f;mx=Math.max(mx,k);const x=solarRaw[s.t];if(x&&x.ta!=null)tmin=Math.min(tmin,x.ta)}
+    return `<li><div><b>${esc(a.name)}</b><div class="t">~${eur(kwh,1)} kWh ${day==='hoje'?'hoje':'amanhã'}</div></div><div class="c">${eur(c,2)} €</div>
+      <div class="x">Média ${eur(kwh/24*1000,0)} W, máximo ~${eur(mx*1000,0)} W${tmin<99?` (mínima lá fora ${eur(tmin,0)} °C)`:''} · por mês ≈ ${eur(kwh*30,0)} kWh / ${eur(c*30,0)} € · alvo ${esc(a.set)} °C${a.vz?', +1 °C das 0h às 7h':''} · ${esc(UAL[a.area]||a.area)}</div></li>`}).join('');
+}
+function renderACEd(){
+  $('#acEd').innerHTML=(cfg.acs||[]).map((a,i)=>`<fieldset data-i="${i}">
+    <div class="wide"><label for="cn${i}">Aparelho</label><input id="cn${i}" data-k="name" value="${esc(a.name)}"></div>
+    <div><label for="cb${i}">Potência</label><select id="cb${i}" data-k="btu">${[9000,12000,16000,18000,24000].map(b=>`<option value="${b}" ${+a.btu===b?'selected':''}>${b.toLocaleString('pt-PT')} BTU</option>`).join('')}</select></div>
+    <div><label for="ca${i}">Aquece</label><select id="ca${i}" data-k="area">${Object.keys(UA).map(k=>`<option value="${k}" ${a.area===k?'selected':''}>${UAL[k]}</option>`).join('')}</select></div>
+    <div><label for="cs${i}">Temperatura (°C)</label><input id="cs${i}" data-k="set" type="number" step="0.5" inputmode="decimal" value="${a.set}"></div>
+    <div><label for="cy${i}">Idade (anos)</label><input id="cy${i}" data-k="anos" type="number" step="1" inputmode="numeric" value="${a.anos}"></div>
+    <label class="chk"><input type="checkbox" data-k="vz" ${a.vz?'checked':''}> +1 °C no vazio da noite (0h–7h)</label>
+    <label class="chk"><input type="checkbox" data-k="on" ${a.on?'checked':''}> Ligado</label></fieldset>`).join('')}
+$('#acEd').addEventListener('change',e=>{const el=e.target,fs=el.closest('fieldset');if(!fs||!el.dataset.k)return;const a=cfg.acs[+fs.dataset.i],k=el.dataset.k;
+  a[k]=el.type==='checkbox'?el.checked:(k==='btu'||k==='set'||k==='anos')?(parseFloat(String(el.value).replace(',','.'))||0):el.value.trim();sv('cfg2',cfg);render()});
 function renderPlan(all){
   const dH=dateOf(0),dA=dateOf(1),dl=l=>l.date===dH?'hoje':l.date===dA?'amanhã':WPT[l.dow];
   const end=t=>hm(lp(t*1000)).replace(/^00:00$/,'24:00');
@@ -674,7 +705,7 @@ function finder(){
   // custo de uma janela a começar no índice i: só paga a parte que o sol (acima do consumo base) não cobre
   const win=i=>{let dur=0,cost=0,solar=0,j=i;
     while(j<fut.length&&dur<need){if(j>i&&fut[j].t!==fut[j-1].t+fut[j-1].d)return null;
-      const tk=Math.min(fut[j].d,need-dur),sur=Math.max(0,fut[j].pv-cfg.base),grid=Math.max(0,P-sur);
+      const tk=Math.min(fut[j].d,need-dur),sur=fut[j].sur,grid=Math.max(0,P-sur);
       cost+=grid*tk/3600*fut[j].f;solar+=(P-grid)*tk/3600;dur+=tk;j++}
     return dur>=need?{cost,solar,s:fut[i],e:fut[j-1]}:null};
   let b=null;for(let i=0;i<fut.length;i++){const w=win(i);if(w&&(!b||w.cost<b.cost-1e-9))b=w}
@@ -715,7 +746,7 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();renderEd();wxPrep();render();fetchPrices();fetchSolar();fetchHist();
+fillCfg();renderEd();renderACEd();wxPrep();render();fetchPrices();fetchSolar();fetchHist();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
   if(Date.now()-lastSolar>30*60000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
