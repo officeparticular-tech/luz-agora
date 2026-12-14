@@ -47,8 +47,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div class="wrap">
-  <div class="bar"><h1>Luz agora · bi-horário semanal</h1><button id="refresh" type="button">Atualizar</button></div>
-  <div class="top">
+  <div class="bar"><h1 id="siteH">Luz agora · casa</h1><button id="refresh" type="button">Atualizar</button></div>
+  <div class="tabs" role="tablist" style="margin:2px 0 6px"><button type="button" id="sCasa" aria-pressed="true">Casa</button><button type="button" id="sEmp" aria-pressed="false">OftalPrime</button></div>
+  <div class="casa top">
     <section class="now" aria-live="polite">
       <div class="lbl" id="nowLbl">A carregar preços OMIE…</div>
       <div class="big num" id="nowPrice">—</div>
@@ -64,12 +65,58 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     </section>
   </div>
   <p class="mute" id="status" style="margin:10px 2px 0"></p>
+  <div class="emp" hidden>
+    <div class="top" style="margin-top:6px">
+      <section class="now"><div class="lbl" id="eLbl">OftalPrime</div><div class="big num" id="ePrice">—</div><div><span class="chip">Tarifa simples · sem IVA</span> <span id="eOmie" class="num"></span></div><div id="eCmp" style="margin-top:10px;font-size:15px;font-weight:600"></div></section>
+      <section class="next"><div style="font-weight:600">Contrato atual</div><b id="eCur" class="num">EDP Verde Negócios</b><div id="eCurInfo"></div></section>
+    </div>
+    <div class="chartBox" style="margin-top:22px">
+      <div class="tabs"><button type="button" id="eHoje" aria-pressed="true">Hoje</button><button type="button" id="eAm" aria-pressed="false">Amanhã</button></div>
+      <div class="ctitle">Preço do kWh da loja a cada 15 minutos <span class="mute" style="font-weight:400">(€/kWh, sem IVA)</span></div>
+      <div id="eTip" class="mute"></div>
+      <div class="fig"><svg id="eChart" role="img" aria-label="Preço do kWh da OftalPrime: indexado, EDP e regulado"></svg></div>
+      <ul class="lg">
+        <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="2" y="9" width="6" height="7" fill="#00a86b"/><rect x="11" y="5" width="6" height="11" fill="#9aa800"/><rect x="20" y="2" width="6" height="14" fill="#f0aa00"/><rect x="29" y="0" width="6" height="16" fill="#e0245e"/></svg><span><b>Barras:</b> o que pagaria no <b>indexado</b> (Coopérnico, tarifa simples).</span></li>
+        <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="3" stroke-dasharray="8 4"/></svg><span><b>Linha tracejada:</b> o que a OftalPrime <b>paga na EDP</b> (preço fixo, igual a qualquer hora).</span></li>
+        <li><svg viewBox="0 0 38 16" aria-hidden="true"><path d="M0 8H38" stroke="currentColor" stroke-width="2" stroke-dasharray="2 4"/></svg><span><b>Linha pontilhada:</b> o <b>regulado</b>, tarifa simples.</span></li>
+        <li><svg viewBox="0 0 38 16" aria-hidden="true"><rect x="0" y="4" width="38" height="8" fill="var(--ink)" opacity=".12"/></svg><span><b>Zona sombreada:</b> horário da loja, quando se gasta quase toda a energia.</span></li>
+      </ul>
+      <div class="howto" id="eHow"></div>
+    </div>
+    <div class="vs" style="margin-top:22px">
+      <div class="a"><h2>A OftalPrime está a poupar?</h2><div class="mute" style="color:inherit;opacity:.75">Custo de 30 dias, sem IVA (é dedutível), com IEC e potência de 13,8 kVA</div><div class="tw"><table><tbody id="eTab"></tbody></table></div><div id="eVer"></div></div>
+      <div class="b">
+        <div class="row">
+          <div class="fld"><label for="eCons">Consumo (kWh/mês)</label><input id="eCons" type="number" min="1" step="10" inputmode="numeric"></div>
+          <div class="fld"><label for="eSv">Em vazio (%)</label><input id="eSv" type="number" min="0" max="100" step="5" inputmode="numeric"></div>
+        </div>
+        <p id="eBe" style="margin:14px 0 0;font-size:15px"></p>
+        <p class="mute" style="margin:8px 0 0">Dados da fatura de novembro: 781 kWh em 31 dias, só ~15 % em vazio, por isso o bi-horário não compensa. As tarefas agendadas também simulam a OftalPrime na ERSE nos dias 1 e 16.</p>
+      </div>
+    </div>
+    <details style="margin-top:22px">
+      <summary>Parâmetros da OftalPrime</summary>
+      <div class="grid3">
+        <div><label for="eP0">EDP energia, sem desconto (€/kWh)</label><input id="eP0" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="eDs">Desconto EDP (%)</label><input id="eDs" type="number" step="1" inputmode="numeric"></div>
+        <div><label for="eAte">Desconto até</label><input id="eAte" type="date"></div>
+        <div><label for="ePot">EDP potência (€/dia)</label><input id="ePot" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="ePc">Coopérnico potência 13,8 kVA (€/dia)</label><input id="ePc" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="ePr">Regulado potência 13,8 kVA (€/dia)</label><input id="ePr" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="eRs">Regulado simples (€/kWh)</label><input id="eRs" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="eTs">TAR simples (€/kWh)</label><input id="eTs" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="eH1">Loja abre</label><input id="eH1" inputmode="numeric" placeholder="hh:mm"></div>
+        <div><label for="eH2">Loja fecha</label><input id="eH2" inputmode="numeric" placeholder="hh:mm"></div>
+      </div>
+    </details>
+  </div>
 </div>
 
 <style>
 .chartBox{margin-top:22px;border:1.5px solid var(--line);border-radius:18px;padding:16px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+body[data-site=emp] .casa{display:none!important}
 .tabs button:disabled{opacity:.35;cursor:default}
 .fig{position:relative;height:300px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
@@ -81,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ctitle{font-weight:800;font-size:17px;margin:2px 0 4px}
 </style>
 <div class="wrap">
-  <div class="chartBox">
+  <div class="casa chartBox">
     <div class="tabs"><button type="button" id="tHoje" aria-pressed="true">Hoje</button><button type="button" id="tAmanha" aria-pressed="false" disabled>Amanhã</button><span class="mute" id="dayStats" style="align-self:center"></span></div>
     <div class="ctitle">Preço do kWh a cada 15 minutos <span class="mute" style="font-weight:400">(€/kWh, com IVA)</span></div>
     <div id="tip" class="mute"></div>
@@ -120,19 +167,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ed fieldset .wide{grid-column:span 2}
 </style>
 <div class="wrap">
-  <section class="plan">
+  <section class="casa plan">
     <h2>Plano para os aparelhos</h2>
     <p class="mute" id="planSub" style="margin:-4px 0 12px">Melhor hora para cada aparelho, contando com o sol que sobra e o preço de cada quarto de hora.</p>
     <ol id="planList"></ol>
     <p class="mute" id="planTot" style="margin:12px 0 0"></p>
   </section>
-  <section class="plan" id="acBox">
+  <section class="casa plan" id="acBox">
     <h2>Ar condicionado (aquecimento)</h2>
     <p class="mute" style="margin:-4px 0 12px">Consumo estimado com a temperatura exterior prevista para cada quarto de hora. Entra no consumo de fundo da casa, por isso também conta no sol a sobrar.</p>
     <ol id="acList"></ol>
     <div class="ed" id="acEd" style="margin-top:12px"></div>
   </section>
-  <details id="apBox">
+  <details class="casa" id="apBox">
     <summary>Editar aparelhos</summary>
     <p class="mute" style="margin-top:0">Potências estimadas: corrija com a etiqueta do aparelho ou o consumo real. “Janela” é quando pode funcionar; “dividir” deixa-o funcionar em vários bocados (ex.: desumidificadores). O consumo base (frigoríficos, routers, TV, carregadores) está em Parâmetros → Painéis solares.</p>
     <div class="ed" id="apEd"></div>
@@ -158,7 +205,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:760px){.vs{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div class="wrap">
-  <div class="vs">
+  <div class="casa vs">
     <div class="a">
       <h2>Estou a poupar?</h2>
       <div class="mute" style="color:inherit;opacity:.75" id="vsSub">Custo de 30 dias para o seu consumo, com IVA, IEC e potência: o seu contrato contra o indexado (Coopérnico) e o regulado</div>
@@ -199,7 +246,7 @@ input,select{min-height:44px;padding:0 10px;border-radius:10px;border:1.5px soli
 .hk i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div class="wrap two">
+<div class="wrap two casa">
   <section class="card">
     <h2>Quando ligar?</h2>
     <p class="mute" style="margin:-4px 0 12px">Encontra a janela contínua mais barata nos preços já publicados, contando com a energia solar que sobra do consumo base (o que o sol cobre não paga rede).</p>
@@ -230,7 +277,7 @@ footer{padding:24px 0 40px;font-size:13px;color:var(--mute)}
 footer a{color:inherit}
 </style>
 <div class="wrap">
-  <details id="cfgBox">
+  <details class="casa" id="cfgBox">
     <summary>Parâmetros do tarifário</summary>
     <p class="mute" style="margin-top:0">EDP Eletricidade Verde (bi-horário semanal, 6,9 kVA): preços do contrato de 12/12/2026, com 20 % de desconto por débito direto e fatura eletrónica. Se o desconto acabar, ponha 0 %. Indexado: ((OMIE + k) × (1 + FP) [+ GO] + TAR) × (1 + IVA) + IEC × 1,23. “Como na fatura” usa o IVA médio do seu consumo mensal. Valores por omissão: tarifário Coopérnico de julho 2026, TAR 2026 e tarifa regulada bi-horária em vigor desde 1 out. 2026 (ERSE). Atualize TAR e regulado quando a ERSE publicar os preços de 2027.</p>
     <div class="grid3">
@@ -242,6 +289,7 @@ footer a{color:inherit}
       <div><label for="eD">Desconto EDP (%)</label><input id="eD" type="number" step="1" min="0" max="100" inputmode="numeric"></div>
       <div style="grid-column:1/-1;font-weight:800;margin-top:6px">Indexado (para comparar)</div>
       <div><label for="cTar">Tarifário</label><select id="cTar"><option value="base">Base 2.0</option><option value="go">GO 2.0</option></select></div>
+      <div><label for="cX">Outros custos do indexado: regulação, sistema, tarifa social (€/kWh)</label><input id="cX" type="number" step="0.001" inputmode="decimal"></div>
       <div><label for="cK">k – margem (€/kWh)</label><input id="cK" type="number" step="0.0001" inputmode="decimal"></div>
       <div><label for="cFp">FP – perdas (%)</label><input id="cFp" type="number" step="0.1" inputmode="decimal"></div>
       <div><label for="cGo">GO (€/kWh)</label><input id="cGo" type="number" step="0.0001" inputmode="decimal"></div>
@@ -285,7 +333,7 @@ footer a{color:inherit}
 {
 const $=s=>document.querySelector(s);
 const TZ='Europe/Lisbon';
-const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.2,v:10,acs:[{name:'AC quarto, porta aberta (12 000 BTU)',btu:12000,area:'andar',set:18,vz:true,on:true,anos:18},{name:'AC 16 000 BTU',btu:16000,area:'andar',set:18,vz:true,on:false,anos:18}],limPot:false,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
+const DEF={tarifa:'base',k:0.009,fp:15,go:0.001,tarFV:0.0835,tarV:0.0158,iec:0.001,ivaMode:'auto',numerosa:false,regFV:0.2045,regV:0.1143,kva:6.9,cons:866,sv:67,novos:false,kw:3.7,hrs:3,kwp:3.24,tilt:10,az:25,inv:3,loss:14,cal:0.952,hor:30,tau:30,base:0.2,v:11,extra:0.025,site:'casa',emp:{cons:756,sv:15,p0:0.1827,desc:12,ate:'2027-06-14',pot:1.0404,potC:0.7257,potR:0.7136,regS:0.1711,tarS:0.0607,h1:'10:00',h2:'23:00'},acs:[{name:'AC quarto, porta aberta (12 000 BTU)',btu:12000,area:'andar',set:18,vz:true,on:true,anos:18},{name:'AC 16 000 BTU',btu:16000,area:'andar',set:18,vz:true,on:false,anos:18}],limPot:false,shA1:145,shA2:202,shHA:30,shTA:0,cur:'edp',edpFV0:0.1935,edpV0:0.1119,edpP0:0.7722,edpDesc:20};
 const APPS=[
   {name:'Carro elétrico (16 A)',kw:3.7,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}},
   {name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'},
@@ -298,7 +346,7 @@ const APPS=[
 const POT={'3.45':[0.1943,0.1917],'4.6':[0.2522,0.2499],'5.75':[0.3099,0.3079],'6.9':[0.3680,0.3659],'10.35':[0.5443,0.5397],'13.8':[0.7257,0.7136],'17.25':[0.9008,0.8875],'20.7':[1.0771,1.0614]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem('luz.'+k))}catch(e){return null}};
 const sv=(k,v)=>{try{localStorage.setItem('luz.'+k,JSON.stringify(v))}catch(e){}};
-let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(cfg.v<7){for(const a of cfg.apps||[])if(/secar/i.test(a.name)&&a.after===undefined)a.after='Máquina de lavar roupa';cfg.v=7}if(cfg.v<8){cfg.limPot=false;cfg.v=8}if(cfg.v<9){cfg.base=0.2;const car=(cfg.apps||[]).find(a=>/carro/i.test(a.name));if(car)Object.assign(car,{from:'00:00',to:'07:00',usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}});if(!(cfg.apps||[]).some(a=>/águas quentes/i.test(a.name)))cfg.apps.splice(1,0,{name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'});cfg.v=9}if(cfg.v<10){if(!Array.isArray(cfg.acs))cfg.acs=JSON.parse(JSON.stringify(DEF.acs));cfg.v=10}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
+let cfg={...DEF,...(ld('cfg2')||{})};if(cfg.v!==3&&cfg.v!==4){cfg.cal=0.986;cfg.hor=35;cfg.tau=35}if(cfg.v===4||cfg.v===3){cfg.base=0.3}if(cfg.v<5){cfg.cur='edp';if(cfg.cons===500)cfg.cons=866;if(cfg.sv===70)cfg.sv=67}if(cfg.v<6){Object.assign(cfg,{cal:0.952,hor:30,tau:30,shA1:145,shA2:202,shHA:30,shTA:0});cfg.v=6}if(cfg.v<7){for(const a of cfg.apps||[])if(/secar/i.test(a.name)&&a.after===undefined)a.after='Máquina de lavar roupa';cfg.v=7}if(cfg.v<8){cfg.limPot=false;cfg.v=8}if(cfg.v<9){cfg.base=0.2;const car=(cfg.apps||[]).find(a=>/carro/i.test(a.name));if(car)Object.assign(car,{from:'00:00',to:'07:00',usual:'00:00',alt:{from:'13:00',to:'15:30',dias:'1-5',txt:'ao almoço, com sol'}});if(!(cfg.apps||[]).some(a=>/águas quentes/i.test(a.name)))cfg.apps.splice(1,0,{name:'Resistência das águas quentes',kw:1.5,h:3,from:'00:00',to:'07:00',split:false,on:true,usual:'04:00'});cfg.v=9}if(cfg.v<10){if(!Array.isArray(cfg.acs))cfg.acs=JSON.parse(JSON.stringify(DEF.acs));cfg.v=10}if(cfg.v<11){cfg.extra=0.025;cfg.site=cfg.site||'casa';if(!cfg.emp)cfg.emp=JSON.parse(JSON.stringify(DEF.emp));cfg.v=11}if(!Array.isArray(cfg.apps))cfg.apps=JSON.parse(JSON.stringify(APPS));
 let data=ld('data')||{};          // ts(seg) -> {p:€/MWh, d:dur seg}
 let lastFetch=0, lastErr='', src=ld('src')||'', day='hoje', series=[];
 let solarRaw=ld('solarRaw')||{}, solarSrc=ld('solarSrc')||'', lastSolar=0, solarDaily=ld('solarDaily')||null, ipma=ld('ipma')||null, dayScale={}, nowc=null;
@@ -327,7 +375,7 @@ const regB=v=>v?cfg.regV:cfg.regFV;
 const edpB=v=>(v?cfg.edpV0:cfg.edpFV0)*(1-cfg.edpDesc/100);
 const potDay=k=>{const p=POT[String(cfg.kva)]||POT['6.9'];return k==='edp'?cfg.edpP0*(1-cfg.edpDesc/100):k==='reg'?p[1]:p[0]};
 const NOME={edp:'EDP',coop:'Indexado',reg:'Regulado'};
-const coopE=(o,v)=>(o/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(v?cfg.tarV:cfg.tarFV);
+const coopE=(o,v)=>(o/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(cfg.extra||0)+(v?cfg.tarV:cfg.tarFV);
 function price(p,l){const v=vazio(l);
   const e=p==null?null:coopE(p,v),idx=e==null?null:tax(e),r=tax(regB(v)),edp=tax(edpB(v));
   return {v,e,idx,r,edp,f:cfg.cur==='coop'?idx:cfg.cur==='reg'?r:edp}}
@@ -482,7 +530,7 @@ function render(){
      L.push(`<b>Medido na hora até às ${hm(lp(nowc.te*1000))}</b> em ${esc(ipma.obs.name)} (${eur(ipma.obs.km,0)} km): ${eur(nowc.w,0)} W/m²`+(pc!=null?` para ${eur(nowc.om,0)} previstos → ${pc>=85?'sol confirmado':pc>=50?'menos sol do que o previsto':'pouco sol, nublado'} (${eur(pc,0)} %). As próximas horas foram ajustadas.`:' (sol baixo, sem comparação).'))}
    else if(day==='hoje'&&ipma&&ipma.obs)L.push('<span class="mute">Ainda sem medição recente da estação IPMA.</span>');
    $('#sunCheck').innerHTML=L.map(x=>`<div>${x}</div>`).join('')}
-  draw();drawSun();heat();finder();versus(all);renderPlan(all);renderAC(all);
+  draw();drawSun();heat();finder();versus(all);renderPlan(all);renderAC(all);renderEmp(all);
 }
 
 const svg=$('#chart');
@@ -563,7 +611,7 @@ function versus(all){
   $('#vsVer').innerHTML=(best===cfg.cur||d<1?`<span class="verdict">Está no mais barato${vsIdx!=null&&vsIdx>0?` · poupa ~${eur(vsIdx,0)} €/mês face ao indexado`:''}</span>`
     :`<span class="verdict hi">${NOME[best]} ficaria ~${eur(d,0)} €/mês mais barato${best==='coop'?' — considere voltar ao indexado':''}</span>`);
   // OMIE médio a partir do qual o indexado passa a ser mais barato que o contrato atual (inclui potência)
-  if(cfg.cur!=='coop'&&C>0){const A=1+ivaE(),ebar=cfg.cur==='edp'?sh*edpB(true)+(1-sh)*edpB(false):sh*cfg.regV+(1-sh)*cfg.regFV,tbar=sh*cfg.tarV+(1-sh)*cfg.tarFV-(cfg.tarifa==='go'?-cfg.go:0);
+  if(cfg.cur!=='coop'&&C>0){const A=1+ivaE(),ebar=cfg.cur==='edp'?sh*edpB(true)+(1-sh)*edpB(false):sh*cfg.regV+(1-sh)*cfg.regFV,tbar=sh*cfg.tarV+(1-sh)*cfg.tarFV+(cfg.tarifa==='go'?cfg.go:0)+(cfg.extra||0);
     const dp=30*(potDay(cfg.cur)-potDay('coop'))*(1+ivaN())/(C*A),be=((ebar-tbar+dp)/(1+cfg.fp/100)-cfg.k)*1000;
     $('#vsBe').innerHTML=`O indexado só fica mais barato do que a ${NOME[cfg.cur]} se o OMIE médio descer abaixo de <b>~${eur(be,0)} €/MWh</b>. `+
       (h30?`Últimos ${nd} dias: <b>${eur((hist.days.slice(-30).reduce((a,x)=>a+(x.m||0),0)/nd),0)} €/MWh</b>. `:'')+(omAll!=null?`Dias publicados: <b>${eur(omAll,0)} €/MWh</b>.`:'')}
@@ -641,6 +689,75 @@ function altCheck(all,r){const a=r.a,w=a.alt,f=tmin(w.from),t=tmin(w.to),n=Date.
       const save=kwh*(r.c/r.kwh)-c;           // a mesma energia ao preço da hora sugerida
       if(save>0.1&&(!best||save>best.save))best={kwh,pct:sol/kwh*100,save,A,kw,dl:d===dateOf(0)?' hoje':d===dateOf(1)?' amanhã':''}}}
   return best}
+// ---------- OftalPrime (tarifa simples, empresa: IVA dedutível, preços sem IVA) ----------
+const E=()=>cfg.emp;
+const empDesc=()=>{const e=E();return e.ate&&dateOf(0)<=e.ate?(+e.desc||0):0};
+const empP=()=>E().p0*(1-empDesc()/100);
+const empIdx=p=>(p/1000+cfg.k)*(1+cfg.fp/100)+(cfg.tarifa==='go'?cfg.go:0)+(cfg.extra||0)+E().tarS;
+const shopMin=()=>[tmin(E().h1)??600,tmin(E().h2)??1380];
+let eDay='hoje';
+function renderEmp(all){
+  const e=E(),iec=cfg.iec,pE=empP()+iec,pR=e.regS+iec,n=Date.now()/1000,cur=all.find(s=>n>=s.t&&n<s.t+s.d);
+  const fmtD=d=>d?d.split('-').reverse().join('/'):'';
+  $('#eLbl').textContent=`Agora · a OftalPrime paga na EDP (com IEC)`;
+  $('#ePrice').innerHTML=`${eur(pE)}<small>€/kWh</small>`;
+  const ix=cur&&cur.p!=null?empIdx(cur.p)+iec:null;
+  $('#eOmie').textContent=cur&&cur.p!=null?` OMIE ${eur(cur.p,1)} €/MWh`:'';
+  $('#eCmp').textContent=(ix!=null?`No indexado: ${eur(ix)} € (${ix>pE?'+'+eur((ix/pE-1)*100,0):'−'+eur((1-ix/pE)*100,0)} %) · `:'')+`Regulado: ${eur(pR)} € (${pR>pE?'+'+eur((pR/pE-1)*100,0):'−'+eur((1-pR/pE)*100,0)} %)`;
+  $('#eCurInfo').textContent=empDesc()?`EDP Verde Negócios: ${eur(e.p0*(1-e.desc/100),4)} €/kWh com ${e.desc} % de desconto até ${fmtD(e.ate)}, depois ${eur(e.p0,4)} €/kWh · potência ${eur(e.pot,4)} €/dia`:`EDP Verde Negócios: ${eur(e.p0,4)} €/kWh (sem desconto) · potência ${eur(e.pot,4)} €/dia`;
+  // gráfico do dia
+  $('#eHoje').setAttribute('aria-pressed',eDay==='hoje');$('#eAm').setAttribute('aria-pressed',eDay==='amanha');
+  const dd=eDay==='hoje'?dateOf(0):dateOf(1),ser=all.filter(s=>s.l.date===dd&&s.p!=null);
+  $('#eAm').disabled=!all.some(s=>s.l.date===dateOf(1)&&s.p!=null);if($('#eAm').disabled&&eDay==='amanha'){eDay='hoje'}
+  drawEmp(ser,pE,pR);
+  const [a,b]=shopMin(),sh=ser.filter(s=>{const m=s.l.h*60+s.l.m;return m>=a&&m<b});
+  if(sh.length){const av=sh.reduce((x,s)=>x+empIdx(s.p)+iec,0)/sh.length,r=av/pE;
+    $('#eHow').innerHTML=`<b>Em resumo:</b> ${eDay==='hoje'?'hoje':'amanhã'}, com a loja aberta (${esc(e.h1)}–${esc(e.h2)}), o indexado ${eDay==='hoje'?'custa':'vai custar'} em média <b>${eur(av)} €/kWh</b>, ${r>=1.95?'cerca de '+eur(r,1).replace(',0','')+' vezes':r>=1?eur((r-1)*100,0)+' % mais do que':eur((1-r)*100,0)+' % menos do que'} a EDP (${eur(pE)} €). Numa loja, o consumo não se pode mudar de hora, por isso o que conta é o preço médio do mês.`}
+  else $('#eHow').textContent='';
+  // 30 dias
+  const C=Math.max(1,+e.cons||1),shv=Math.min(100,Math.max(0,+e.sv||0))/100;
+  let om=null,nd=0;
+  if(hist&&hist.days&&hist.days.length){const ds=hist.days.slice(-30);nd=ds.length;let a1=0,b1=0,c1=0,d1=0;for(const x of ds){if(x.v!=null){a1+=x.v*x.nv;b1+=x.nv}if(x.f!=null){c1+=x.f*x.nf;d1+=x.nf}}if(b1&&d1)om=shv*(a1/b1)+(1-shv)*(c1/d1)}
+  if(om==null){const pub=all.filter(s=>s.p!=null);if(pub.length){om=pub.reduce((x,s)=>x+s.p,0)/pub.length;nd=0}}
+  if(om==null){$('#eTab').innerHTML='';$('#eVer').textContent='';$('#eBe').textContent='';return}
+  const opts=[
+    {k:'edp',n:'EDP (atual)',kwh:empP(),pot:e.pot},
+    {k:'edp2',n:`EDP sem desconto${empDesc()?' (a partir de '+fmtD(e.ate)+')':''}`,kwh:e.p0,pot:e.pot,fut:true},
+    {k:'idx',n:'Indexado (Coopérnico)',kwh:empIdx(om),pot:e.potC},
+    {k:'rs',n:'Regulado simples',kwh:e.regS,pot:e.potR},
+    {k:'rb',n:'Regulado bi-horário',kwh:shv*cfg.regV+(1-shv)*cfg.regFV,pot:e.potR}];
+  for(const o of opts)o.t=C*(o.kwh+iec)+30*o.pot;
+  const base=opts[0].t;
+  $('#eTab').innerHTML=`<tr><td></td><td><b>30 dias</b></td><td><b>vs atual</b></td></tr>`+opts.map(o=>`<tr><td>${o.k==='edp'?'<b>':''}${esc(o.n)}${o.k==='edp'?'</b>':''}<div class="mute" style="color:inherit;opacity:.7;font-size:12px">${eur(o.kwh+iec)} €/kWh · ${eur(o.pot,2)} €/dia</div></td><td><b class="m">${eur(o.t,0)} €</b></td><td>${o.k==='edp'?'—':(o.t-base>=0?'+':'−')+eur(Math.abs(o.t-base),0)+' €'}</td></tr>`).join('');
+  const cands=opts.filter(o=>!o.fut&&o.k!=='edp'),best=cands.reduce((x,o)=>o.t<x.t?o:x,cands[0]),d=base-best.t;
+  $('#eVer').innerHTML=(d>=3?`<span class="verdict hi">${esc(best.n)} ficaria ~${eur(d,0)} €/mês mais barato</span>`:`<span class="verdict">A EDP está entre as mais baratas</span>`)+
+    (empDesc()?`<div style="margin-top:8px;font-size:14px">Quando o desconto acabar (${fmtD(e.ate)}), a EDP passa a ~${eur(opts[1].t,0)} €/mês${opts[1].t-best.t>=3?`: nessa altura compensa mudar para ${esc(best.n)} (~${eur(opts[1].t-best.t,0)} €/mês a menos)`:''}.</div>`:'');
+  const beO=((empP()-e.tarS-(cfg.extra||0)-(cfg.tarifa==='go'?cfg.go:0)+30*(e.pot-e.potC)/C)/(1+cfg.fp/100)-cfg.k)*1000;
+  $('#eBe').innerHTML=`O indexado só fica mais barato do que a EDP se o OMIE médio (no horário de consumo da loja) descer abaixo de <b>~${eur(beO,0)} €/MWh</b>. ${nd?`Últimos ${nd} dias: <b>${eur(om,0)} €/MWh</b>.`:`Dias publicados: <b>${eur(om,0)} €/MWh</b>.`}`;
+}
+const eSvg=$('#eChart');let eLast=null;
+function drawEmp(ser,pE,pR){eLast=[ser,pE,pR];const W=eSvg.clientWidth,H=eSvg.clientHeight;if(!W)return;
+  if(!ser.length){eSvg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">Sem preços OMIE para este dia</text>`;return}
+  const L=W<520?34:46,R=8,T=10,B=28,vals=ser.map(s=>empIdx(s.p)+cfg.iec),mx=Math.max(...vals,pE,pR)*1.08,mn=0,cmn=Math.min(...vals),cmx=Math.max(...vals);
+  const y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn)),x=mm=>L+(W-L-R)*mm/1440,[a,b]=shopMin();
+  let g=`<rect x="${x(a)}" y="${T}" width="${x(b)-x(a)}" height="${H-T-B}" fill="currentColor" opacity=".07"/>`;
+  for(let v=0;v<=mx;v+=mx>0.3?0.1:0.05)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${eur(v,2)}</text>`;
+  for(let h=0;h<=24;h+=(W<520?6:3))g+=`<text x="${x(h*60)}" y="${H-8}" text-anchor="${h===0?'start':h===24?'end':'middle'}" font-size="12" fill="currentColor" opacity=".7">${h}h</text>`;
+  const n=Date.now()/1000;
+  ser.forEach((s,i)=>{const m0=s.l.h*60+s.l.m,w=Math.max(1,x(m0+s.d/60)-x(m0)-(W>500?1:0.4)),past=s.t+s.d<=n&&eDay==='hoje';g+=`<rect x="${x(m0)}" y="${y(vals[i])}" width="${w}" height="${Math.max(1,y(0)-y(vals[i]))}" fill="${color(vals[i],cmn,cmx)}" opacity="${past?.45:1}" rx="1.5"/>`});
+  g+=`<path d="M${x(0)},${y(pR)}H${x(1440)}" stroke="currentColor" stroke-width="2" stroke-dasharray="2 4"/><path d="M${x(0)},${y(pE)}H${x(1440)}" stroke="currentColor" stroke-width="3" stroke-dasharray="8 4"/>`;
+  if(eDay==='hoje'){const l=lp(Date.now()),xm=x(l.h*60+l.m);g+=`<line x1="${xm}" x2="${xm}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-width="2"/>`}
+  eSvg.innerHTML=g;eSvg._ser=ser;eSvg._x=v=>(v-L)/(W-L-R)*1440;
+  const c=ser.find(s=>n>=s.t&&n<s.t+s.d)||ser[0];$('#eTip').textContent=`${hm(c.l)} · indexado ${eur(empIdx(c.p)+cfg.iec)} · EDP ${eur(pE)} · regulado ${eur(pR)} €/kWh · OMIE ${eur(c.p,1)} €/MWh`}
+eSvg.addEventListener('pointermove',ev=>{if(!eSvg._ser)return;const r=eSvg.getBoundingClientRect(),mm=eSvg._x(ev.clientX-r.left),s=eSvg._ser.find(s=>{const m0=s.l.h*60+s.l.m;return mm>=m0&&mm<m0+s.d/60});
+  if(s&&eLast)$('#eTip').textContent=`${hm(s.l)} · indexado ${eur(empIdx(s.p)+cfg.iec)} · EDP ${eur(eLast[1])} · regulado ${eur(eLast[2])} €/kWh · OMIE ${eur(s.p,1)} €/MWh`});
+const roE=new ResizeObserver(()=>{if(eLast)drawEmp(...eLast)});roE.observe(eSvg);
+$('#eHoje').addEventListener('click',()=>{eDay='hoje';render()});$('#eAm').addEventListener('click',()=>{eDay='amanha';render()});
+const EF={eCons:'cons',eSv:'sv',eP0:'p0',eDs:'desc',eAte:'ate',ePot:'pot',ePc:'potC',ePr:'potR',eRs:'regS',eTs:'tarS',eH1:'h1',eH2:'h2'},ESTR=['eAte','eH1','eH2'];
+for(const id in EF){$('#'+id).value=E()[EF[id]];$('#'+id).addEventListener('change',ev=>{const v=ev.target.value;E()[EF[id]]=ESTR.includes(id)?v.trim():(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);render()})}
+function setSite(k){cfg.site=k;sv('cfg2',cfg);document.body.dataset.site=k;$('.emp').hidden=k!=='emp';$('#sCasa').setAttribute('aria-pressed',k==='casa');$('#sEmp').setAttribute('aria-pressed',k==='emp');
+  $('#siteH').textContent=k==='emp'?'Luz agora · OftalPrime':'Luz agora · casa';try{history.replaceState(null,'',k==='emp'?'#oftalprime':'#casa')}catch(e){}render()}
+$('#sCasa').addEventListener('click',()=>setSite('casa'));$('#sEmp').addEventListener('click',()=>setSite('emp'));
 function renderAC(all){
   const dd=day==='hoje'?dateOf(0):dateOf(1),ser=all.filter(s=>s.l.date===dd);
   $('#acList').innerHTML=(cfg.acs||[]).map(a=>{if(!a.on)return `<li><div><b>${esc(a.name)}</b><div class="x">Desligado (não entra nas contas).</div></div></li>`;
@@ -718,7 +835,7 @@ function finder(){
 }
 
 // parâmetros
-const F={cCur:'cur',eFv:'edpFV0',eV:'edpV0',eP:'edpP0',eD:'edpDesc',cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sHor:'hor',sTau:'tau',sA1:'shA1',sA2:'shA2',sHA:'shHA',sTA:'shTA',sBase:'base'};
+const F={cX:'extra',cCur:'cur',eFv:'edpFV0',eV:'edpV0',eP:'edpP0',eD:'edpDesc',cTar:'tarifa',cK:'k',cFp:'fp',cGo:'go',cFv:'tarFV',cV:'tarV',cIec:'iec',cIva:'ivaMode',cRf:'regFV',cRv:'regV',kCons:'cons',kSv:'sv',kKva:'kva',sKwp:'kwp',sTilt:'tilt',sAz:'az',sInv:'inv',sLoss:'loss',sCal:'cal',sHor:'hor',sTau:'tau',sA1:'shA1',sA2:'shA2',sHA:'shHA',sTA:'shTA',sBase:'base'};
 $('#kKva').innerHTML=Object.keys(POT).map(k=>`<option value="${k}">${k.replace('.',',')} kVA</option>`).join('');
 function fillCfg(){for(const id in F)$('#'+id).value=cfg[F[id]];$('#cNov').checked=!!cfg.novos;$('#cNum').checked=!!cfg.numerosa;$('#fH').value=cfg.hrs;$('#fKw').value=cfg.kw}
 for(const id in F)$('#'+id).addEventListener('change',e=>{const v=e.target.value;cfg[F[id]]=(id==='cTar'||id==='cIva'||id==='cCur')?v:(parseFloat(String(v).replace(',','.'))||0);sv('cfg2',cfg);if(id==='sTilt'||id==='sAz')fetchSolar();render()});
@@ -746,7 +863,7 @@ $('#iGo').addEventListener('click',()=>{
   $('#iMsg').textContent=`Importados ${v.length} preços para ${dStr}.`;render();
 });
 
-fillCfg();renderEd();renderACEd();wxPrep();render();fetchPrices();fetchSolar();fetchHist();
+fillCfg();renderEd();renderACEd();if(location.hash==='#oftalprime')cfg.site='emp';else if(location.hash==='#casa')cfg.site='casa';document.body.dataset.site=cfg.site;$('.emp').hidden=cfg.site!=='emp';$('#sCasa').setAttribute('aria-pressed',cfg.site==='casa');$('#sEmp').setAttribute('aria-pressed',cfg.site==='emp');$('#siteH').textContent=cfg.site==='emp'?'Luz agora · OftalPrime':'Luz agora · casa';wxPrep();render();fetchPrices();fetchSolar();fetchHist();
 setInterval(()=>{const l=lp(Date.now()),hasAm=slots().some(s=>s.l.date===dateOf(1)),age=Date.now()-lastFetch;
   if(Date.now()-lastSolar>30*60000)fetchSolar();
   if(age>1800000||(!hasAm&&l.h>=12&&age>600000))fetchPrices();else render()},30000);
